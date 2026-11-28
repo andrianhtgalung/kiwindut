@@ -88,6 +88,7 @@ const ARTISTS=[...new Set(TRACKS.map(t=>t.artist))].map(n=>{const ts=TRACKS.filt
 
 /* ============ cover art ============ */
 const COV=new Map();
+function blobUrl(d){try{const b=atob(d.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return URL.createObjectURL(new Blob([u],{type:'image/jpeg'}))}catch(e){return d}}
 function paint(x,key,hue,style,S){
   const R=rng(hash(key));
   const g=x.createLinearGradient(0,0,S,S);
@@ -116,14 +117,14 @@ function paint(x,key,hue,style,S){
 }
 function cover(key,hue,style){
   if(COV.has(key))return COV.get(key);
-  const c=document.createElement('canvas');c.width=c.height=300;paint(c.getContext('2d'),key,hue,style,300);
-  const u=c.toDataURL('image/jpeg',.86);COV.set(key,u);return u;
+  const c=document.createElement('canvas');c.width=c.height=220;paint(c.getContext('2d'),key,hue,style,220);
+  const u=blobUrl(c.toDataURL('image/jpeg',.8));COV.set(key,u);return u;
 }
 function mosaic(key,tracks){
   if(COV.has(key))return COV.get(key);
-  const c=document.createElement('canvas');c.width=c.height=300;const x=c.getContext('2d');
-  tracks.slice(0,4).forEach((t,i)=>{x.save();x.translate((i%2)*150,Math.floor(i/2)*150);paint(x,t.local?'u:'+t.id:'al:'+t.album,t.hue,t.style,150);x.restore()});
-  const u=c.toDataURL('image/jpeg',.86);COV.set(key,u);return u;
+  const c=document.createElement('canvas');c.width=c.height=220;const x=c.getContext('2d');
+  tracks.slice(0,4).forEach((t,i)=>{x.save();x.translate((i%2)*110,Math.floor(i/2)*110);paint(x,t.local?'u:'+t.id:'al:'+t.album,t.hue,t.style,110);x.restore()});
+  const u=blobUrl(c.toDataURL('image/jpeg',.8));COV.set(key,u);return u;
 }
 const tCover=t=>t.local?cover('u:'+t.id,t.hue,1):cover('al:'+t.album,t.hue,t.style);
 const alCover=a=>cover('al:'+a.name,a.hue,a.style);
@@ -847,7 +848,7 @@ function startChatPolling(){
   },10000);
   chatPollTimer=setInterval(()=>{
     if(!document.hidden)pollMessages();
-  },1200);
+  },3000);
 }
 function stopChatPolling(){
   clearInterval(chatPollTimer);chatPollTimer=null;
@@ -1208,7 +1209,7 @@ function renderSide(){
   $('#nav').innerHTML=`<button class="${view.type==='home'?'on':''}" data-act="go" data-go="home">${ic('home')} Beranda</button>
     <button class="${view.type==='search'?'on':''}" data-act="go" data-go="search">${ic('search')} Cari</button>
     <button class="${view.type==='messages'?'on':''}" data-act="go" data-go="messages">${ic('msg')} Pesan & Berbagi</button>
-    <button class="${view.type==='pet'?'on':''}" data-act="go" data-go="pet">${ic('pet')} Cinna Pet</button>`;
+    <button class="${view.type==='pet'?'on':''}" data-act="go" data-go="pet">${ic('pet')} mofusand</button>`;
   $('#lib').innerHTML=libItems();
 }
 function renderPanel(){
@@ -1293,25 +1294,26 @@ setInterval(()=>{if(P.playing){const t=get(P.cur);if(t&&E.pos()>=t.dur-.03)next(
 function frame(){
   if(P.playing)tickUI();
   const c=$('#viz');
-  if(c&&S.panel&&ANALYSER){
+  const VC=window.__vc||(window.__vc={});
+  if(c&&S.panel&&ANALYSER&&(VC.f=!VC.f)){
     const w=c.clientWidth,h=c.clientHeight,dpr=devicePixelRatio||1;
     if(c.width!==w*dpr){c.width=w*dpr;c.height=h*dpr}
     const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
-    const col=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#f3b13c';
+    const nowT=performance.now();if(!VC.c||nowT-VC.t>1500){VC.t=nowT;VC.c=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#f3b13c'}const col=VC.c;
     x.fillStyle=col;x.strokeStyle=col;
     if(S.vizMode==='wave'){
-      const data=new Uint8Array(ANALYSER.fftSize);ANALYSER.getByteTimeDomainData(data);
+      const data=(VC.a1||(VC.a1=new Uint8Array(ANALYSER.fftSize)));ANALYSER.getByteTimeDomainData(data);
       x.lineWidth=2;x.beginPath();const slice=w/data.length;
       for(let i=0;i<data.length;i++){const v=P.playing?data[i]/128.0:1;const y=v*h/2;i===0?x.moveTo(0,y):x.lineTo(i*slice,y)}
       x.stroke();
     }else if(S.vizMode==='pulse'){
-      const data=new Uint8Array(ANALYSER.frequencyBinCount);ANALYSER.getByteFrequencyData(data);
+      const data=(VC.a2||(VC.a2=new Uint8Array(ANALYSER.frequencyBinCount)));ANALYSER.getByteFrequencyData(data);
       const bass=P.playing?(data[1]+data[2]+data[3])/765:0;
       const cx=w/2,cy=h/2,r=10+bass*(h*0.36);
       x.globalAlpha=0.25;x.beginPath();x.arc(cx,cy,r*1.45,0,Math.PI*2);x.fill();
       x.globalAlpha=0.85;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();x.globalAlpha=1;
     }else{
-      const data=new Uint8Array(ANALYSER.frequencyBinCount);ANALYSER.getByteFrequencyData(data);
+      const data=(VC.a2||(VC.a2=new Uint8Array(ANALYSER.frequencyBinCount)));ANALYSER.getByteFrequencyData(data);
       const n=40,bw=w/n;
       for(let i=0;i<n;i++){const v=P.playing?data[Math.floor(i*data.length*.8/n)]/255:0;const bh=Math.max(2,v*h);x.globalAlpha=.35+.65*v;x.fillRect(i*bw+1,h-bh,bw-2,bh)}
       x.globalAlpha=1;

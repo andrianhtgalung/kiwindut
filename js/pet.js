@@ -1,4 +1,4 @@
-/* Cinna — peliharaan Cinnamon Roll (ala Pou) */
+/* mofusand — peliharaan virtual (ala Pou) */
 (function(){
 const KEY='kiwify.pet.v1';
 const STG=[['Bayi',0],['Anak',30],['Remaja',120],['Dewasa',300],['Raja Laut',600]];
@@ -6,9 +6,9 @@ const SCALE=[.5,.62,.75,.88,1];
 const FOODS=[['🥛','Susu',0,15,0],['🍎','Apel',5,25,0],['🧁','Kue',12,40,12]];
 const STATS=[['hun','🍽️','Kenyang'],['hap','😊','Senang'],['ene','⚡','Energi'],['cln','🫧','Bersih']];
 const cl=v=>Math.max(0,Math.min(100,v));
-const fresh=()=>({name:'Cinna',xp:0,coins:20,hun:80,hap:80,ene:80,cln:80,sleep:false,t:Date.now()});
-let S=fresh(),root=null,tm=null,panel='',game=null,sayT=null,lastKey='';
-function load(){try{return Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return fresh()}}
+const fresh=()=>({name:'mofusand',xp:0,coins:20,hun:80,hap:80,ene:80,cln:80,sleep:false,t:Date.now()});
+let SV=0,S=fresh(),root=null,tm=null,panel='',game=null,sayT=null,lastKey='';
+function load(){try{const d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'));if(d.name==='Cinna')d.name='mofusand';return d}catch(e){return fresh()}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const stage=()=>{let i=0;STG.forEach((s,k)=>{if(S.xp>=s[1])i=k});return i};
 function step(){
@@ -18,7 +18,7 @@ function step(){
   S.ene=cl(S.ene+(sl?4:-.5)*m);
   S.hap=cl(S.hap-m*(S.hun<20||S.cln<20?1.2:.5));
   if(sl&&S.ene>=100)S.sleep=false;
-  save();
+  if(Date.now()-SV>5000){SV=Date.now();save()}
 }
 function mood(){
   if(S.sleep)return'sleep';
@@ -123,7 +123,7 @@ function frontSofa(g,L){
   g.fillStyle='#d95f5f';rr(g,o.x,b-o.h*.62,o.w*.12,o.h*.62,10);g.fill();rr(g,o.x+o.w*.88,b-o.h*.62,o.w*.12,o.h*.62,10);g.fill();
   g.fillStyle='#8d5a2b';[.1,.86].forEach(f=>g.fillRect(o.x+o.w*f,b-6,8,8));
 }
-function drawRoom(g,L,dt,sl){
+function roomStatic(g,L,sl){
   const w=L.w,h=L.h,hz=L.hz,b=L.b,o=L.sofa,tv=L.tv,sy=b-o.h;
   let gr=g.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#ffe9d2');gr.addColorStop(1,'#ffd5b0');g.fillStyle=gr;g.fillRect(0,0,w,hz+4);
   g.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<7;i++)for(let j=0;j<4;j++){g.beginPath();g.arc(w*(i+(j%2?.5:0)+.3)/7,hz*(j+.5)/4,3,0,7);g.fill()}
@@ -153,6 +153,9 @@ function drawRoom(g,L,dt,sl){
   const cy=b-tv.cab,tx=tv.x,tw=tv.w;
   rr(g,tx,cy,tw,tv.cab,5);fl(g,'#b9773f');g.strokeStyle='#8f5a2c';g.lineWidth=2;g.beginPath();g.moveTo(tx+tw/2,cy+3);g.lineTo(tx+tw/2,b-3);g.stroke();
   g.fillStyle='#e8b04a';[.25,.75].forEach(f=>{g.beginPath();g.arc(tx+tw*f,cy+tv.cab/2,3,0,7);g.fill()});
+}
+function roomDynamic(g,L,dt){
+  const w=L.w,h=L.h,b=L.b,tv=L.tv,cy=b-tv.cab,tx=tv.x,tw=tv.w;
   const tw2=tw*.9,th=h*.2,tx2=tx+tw*.05,ty=cy-th-2,sx=tx2+6,sY=ty+6,sW=tw2-12,sH=th-12;
   rr(g,tx2,ty,tw2,th,8);fl(g,'#3d3a4a');
   if(A.tv){
@@ -173,6 +176,12 @@ function drawRoom(g,L,dt,sl){
   A.hot.sc=[x,by2-sc.h-6,sc.w,sc.h+6+r];
   if(A.seat<=.5)frontSofa(g,L);
 }
+let RC=null,RK='';
+function drawRoom(g,L,dt,sl,dpr){
+  const k=[L.w,L.h,sl,dpr].join();
+  if(k!==RK||!RC){RC=document.createElement('canvas');RC.width=Math.round(L.w*dpr);RC.height=Math.round(L.h*dpr);const c=RC.getContext('2d');c.scale(dpr,dpr);roomStatic(c,L,sl);RK=k}
+  g.drawImage(RC,0,0,L.w,L.h);roomDynamic(g,L,dt);
+}
 function furn(e){
   const r=$('#pb').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,H=A.hot;
   const inn=a=>a&&x>=a[0]&&x<=a[0]+a[2]&&y>=a[1]&&y<=a[1]+a[3];
@@ -186,7 +195,7 @@ function frame(ts){
   raf=requestAnimationFrame(frame);
   if(!IMG.naturalWidth)return;
   const dt=Math.min(.05,(ts-(A.ts||ts))/1000);A.ts=ts;A.t+=dt;
-  const md=mood(),st=stage(),sl=md==='sleep',dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+  const md=mood(),st=stage(),sl=md==='sleep',dpr=Math.min(2,window.devicePixelRatio||1),cw=cv.clientWidth,ch=cv.clientHeight;
   if(!cw||!ch)return;
   if(cv.width!==Math.round(cw*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
@@ -198,7 +207,7 @@ function frame(ts){
   const sY=1-A.sq+br-slump,sX=1+A.sq*.6-br*.5+slump*.5,Hh=H*sY,dw=W*sX,top=floor-A.y-Hh;
   const amp={happy:6,meh:3.5,sad:1.8,hungry:2.5,sleep:0}[md],base=sl?7:A.lean||0,tr=md==='hungry'?Math.sin(A.t*45)*1.1:0;
   const offAt=h=>Math.pow(1-h,1.4)*(Math.sin(A.t*1.1-(1-h)*1.1)*amp+A.wob*16+base)+tr;
-  drawRoom(g,L,dt,sl);const sh=1-Math.min(.5,A.y/320);
+  drawRoom(g,L,dt,sl,dpr);const sh=1-Math.min(.5,A.y/320);
   g.fillStyle='rgba(0,0,0,.26)';g.beginPath();g.ellipse(px,floor+3,W*.34*sh,7*sh,0,0,7);g.fill();
   const N=60,nw=IMG.naturalWidth,nh=IMG.naturalHeight,sp=nh/N;
   for(let i=0;i<N;i++){const sy=i*sp;g.drawImage(IMG,0,sy,nw,Math.min(sp+1,nh-sy),px-dw/2+offAt((i+.5)/N),top+i*Hh/N,dw,Hh/N+.8)}
