@@ -49,3 +49,24 @@ body{background:radial-gradient(1000px 600px at 85% -10%,rgba(240,160,75,.16),tr
 .pet-body{position:absolute;inset:0;width:100%;height:100%;margin:0;animation:none!important;transform:none!important;cursor:pointer;z-index:1}
 .pet-say,.pet-zz{z-index:2}
 .pet-zz{display:none!important}
+#btn-refresh.spin svg{animation:rfspin .7s linear infinite}
+@keyframes rfspin{to{transform:rotate(360deg)}}
+/* ===== Penyesuaian Android & iOS ===== */
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button,.pet-body{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pet-body{touch-action:none}
+@media (max-width:760px){
+  .app{height:100vh;height:100dvh}
+  .topbar{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+  .pet{padding-bottom:24px}
+  .pet-room{height:min(320px,46vh)}
+}
+@media (max-width:520px){
+  .topbar{padding-left:12px;padding-right:12px;gap:6px}
+  .round{width:34px;height:34px}
+  .clock,#btn-msg{display:none}
+  .tabbar button{padding:4px 8px}
+  .pet-name{font-size:22px}
+  .pet-acts{gap:7px}
+  .pet-food span{font-size:26px}
+}
