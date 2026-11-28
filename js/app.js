@@ -491,7 +491,6 @@ async function api(action,opts={}){
   }
 
   return {ok:true};
-
 }
 function addServerSong(s){
   const t={id:s.id,title:s.title,artist:s.artist||'File lokal',album:'Komunitas',genre:'Lokal',dur:+s.duration||0,
@@ -564,7 +563,6 @@ function fmtLastSeen(u){
   return `Terakhir dilihat ${dateStr}, ${timeStr}`;
 }
 function getMsgTickInfo(m,peer){
-  // Centang 2 biru = dibaca, Centang 2 abu = online namun belum dibaca, Centang 1 = offline
   if(m.readAt){
     return {ticks:'✓✓',cls:'read',title:'Dibaca'};
   }
@@ -1003,8 +1001,7 @@ function vMessages(){
               </button>`:''}
             </div>`;
           }).join(''):`<div class="empty" style="padding:24px"><span>Belum ada pesan dengan ${esc(activePeer.username)}. Mulai sapa atau kirim lagu!</span></div>`}
-        </div>`;
-      })():`<div class="empty"><b>Pilih pengguna</b><span>Pilih pengguna di sebelah kiri untuk mulai berkirim pesan.</span></div>`}
+        </div>
         <form class="chat-form" id="chat-form">
           <div class="chat-attach">
             <span>Lampirkan lagu:</span>
@@ -1017,8 +1014,8 @@ function vMessages(){
             <input id="chat-input" type="text" maxlength="500" placeholder="Tulis pesan untuk ${esc(activePeer.username)}…" autocomplete="off">
             <button type="submit" class="pill-btn" style="padding:8px 16px">${ic('send','sm')}</button>
           </div>
-        </form>
-      `:`<div class="empty"><b>Pilih pengguna</b><span>Pilih pengguna di sebelah kiri untuk mulai berkirim pesan.</span></div>`}
+        </form>`;
+      })():`<div class="empty"><b>Pilih pengguna</b><span>Pilih pengguna di sebelah kiri untuk mulai berkirim pesan.</span></div>`}
     </div>
   </div>`;
 }
