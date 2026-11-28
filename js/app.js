@@ -356,8 +356,70 @@ async function api(action,opts={}){
   }
 
   if(action==='songs')return [];
-  if(action==='messages'||action==='send_msg')throw new Error('Fitur pesan & unggah audio server butuh backend terpisah.');
+
+  if(action==='messages'){
+    const u=sbLoadUser();
+    if(!u)return {ok:true,messages:[]};
+    const uid=encodeURIComponent(u.id);
+    const rows=await sbReq(`gelombang_messages?select=*&or=(from_id.eq.${uid},to_id.eq.${uid})&order=created_at.asc&limit=200`);
+    const msgs=(rows||[]).map(m=>({
+      id:m.id,
+      fromId:m.from_id,
+      fromName:m.from_name,
+      toId:m.to_id,
+      toName:m.to_name,
+      text:m.text||'',
+      songId:m.song_id||'',
+      songTitle:m.song_title||'',
+      createdAt:m.created_at,
+      ts:Math.floor(new Date(m.created_at).getTime()/1000)
+    }));
+    return {ok:true,messages:msgs};
+  }
+
+  if(action==='send_msg'){
+    const u=sbLoadUser();
+    if(!u)throw new Error('Silakan masuk terlebih dahulu.');
+    const toId=String(body.toId||'').trim();
+    const text=String(body.text||'').trim().slice(0,500);
+    const songId=String(body.songId||'').trim();
+    const songTitle=String(body.songTitle||'').trim();
+    if(!toId)throw new Error('Penerima belum dipilih.');
+    if(!text&&!songId)throw new Error('Tulis pesan atau pilih lagu terlebih dahulu.');
+    const target=USERS.find(x=>String(x.id)===toId);
+    const created=await sbReq('gelombang_messages',{
+      method:'POST',
+      headers:{'Prefer':'return=representation'},
+      body:JSON.stringify({
+        from_id:String(u.id),
+        from_name:u.username,
+        to_id:toId,
+        to_name:target?target.username:'Pengguna',
+        text,
+        song_id:songId,
+        song_title:songTitle
+      })
+    });
+    const m=Array.isArray(created)?created[0]:created;
+    return {
+      ok:true,
+      message:{
+        id:m.id,
+        fromId:m.from_id,
+        fromName:m.from_name,
+        toId:m.to_id,
+        toName:m.to_name,
+        text:m.text||'',
+        songId:m.song_id||'',
+        songTitle:m.song_title||'',
+        createdAt:m.created_at,
+        ts:Math.floor(new Date(m.created_at).getTime()/1000)
+      }
+    };
+  }
+
   return {ok:true};
+
 }
 function addServerSong(s){
   const t={id:s.id,title:s.title,artist:s.artist||'File lokal',album:'Komunitas',genre:'Lokal',dur:+s.duration||0,
