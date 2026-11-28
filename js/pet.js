@@ -1,6 +1,6 @@
 /* mofusand — peliharaan virtual (ala Pou) */
 (function(){
-const KEY='kiwify.pet.v1';
+const KEYS={a:'kiwify.pet.v1',b:'kiwify.pet.b.v1'};
 const STG=[['Bayi',0],['Anak',30],['Remaja',120],['Dewasa',300],['Raja Laut',600]];
 const SCALE=[.5,.62,.75,.88,1];
 const FOODS=[
@@ -16,10 +16,14 @@ const FOODS=[
 let ftab='eat';
 const STATS=[['hun','🍽️','Kenyang'],['thr','💧','Hidrasi'],['hap','😊','Senang'],['ene','⚡','Energi'],['cln','🫧','Bersih'],['hlt','💖','Sehat']];
 const cl=v=>Math.max(0,Math.min(100,v));
-const fresh=()=>({name:'mofusand',xp:0,hun:80,thr:80,hlt:80,hap:80,ene:80,cln:80,sleep:false,t:Date.now()});
+const PD={
+ a:{src:'icons/pet.png',name:'mofusand',eyes:[[.48,.333],[.69,.32]],er:[.07,.052],lid:'#f0d9b8',hold:[.66,.47],mouth:[.62,.4],k:1},
+ b:{src:'icons/pet2.png',name:'Sharky',eyes:[[.3,.55],[.52,.52]],er:[.058,.056],lid:'#f3e4c8',hold:[.66,.66],mouth:[.42,.64],k:.9}};
+let CUR='a';
+const fresh=()=>({name:PD[CUR].name,xp:0,hun:80,thr:80,hlt:80,hap:80,ene:80,cln:80,sleep:false,t:Date.now()});
 let SV=0,S=fresh(),root=null,tm=null,panel='',game=null,sayT=null,lastKey='';
-function load(){try{const d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'));if(d.name==='Cinna')d.name='mofusand';delete d.coins;return d}catch(e){return fresh()}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEYS[CUR])||'{}'));if(d.name==='Cinna')d.name='mofusand';delete d.coins;return d}catch(e){return fresh()}}
+function save(){try{localStorage.setItem(KEYS[CUR],JSON.stringify(S))}catch(e){}}
 const stage=()=>{let i=0;STG.forEach((s,k)=>{if(S.xp>=s[1])i=k});return i};
 function step(){
   let m=(Date.now()-S.t)/60000;S.t=Date.now();if(m>480)m=480;
@@ -37,7 +41,7 @@ function mood(){
   const a=(S.hun+S.hap+S.ene+S.cln+S.thr+S.hlt)/6;
   return a<35?'sad':a<62?'meh':'happy';
 }
-const IMG=new Image();IMG.src='icons/pet.png';
+const IMGS={a:new Image(),b:new Image()};IMGS.a.src=PD.a.src;IMGS.b.src=PD.b.src;let IMG=IMGS.a;
 const A={x:.5,tx:.5,y:0,vy:0,sq:0,sv:0,wob:0,wv:0,t:0,next:0,hop:0,ts:0,box:null,seat:0,hot:{},tv:false,sr:null};
 let raf=0;
 A.jump=v=>{if(A.y>1)return;A.vy=v;A.sq=-.12;A.wv+=(Math.random()-.5)*4};
@@ -83,7 +87,7 @@ function prop(k,b){
 }
 function drawScene(g,dt,px,top,Hh,dw,offAt){
   const s=A.sc;if(!s)return;s.t+=dt;const t=s.t;
-  const P=(u,v)=>[px-dw/2+u*dw+offAt(v),top+v*Hh],hold=P(.66,.47),mo=P(.62,.4);
+  const P=(u,v)=>[px-dw/2+u*dw+offAt(v),top+v*Hh],hold=P(...PD[CUR].hold),mo=P(...PD[CUR].mouth);
   if(s.k==='eat'){
     const bt=[1,1.8,2.6];
     if(s.b<3&&t>=bt[s.b]){s.b++;A.sv+=2;A.wv+=2;spawn(7,()=>({x:mo[0],y:mo[1],vx:(rnd()-.5)*140,vy:-60-rnd()*90,g:520,l:.7,m:.7,r:3,c:'#f2d3a5'}))}
@@ -275,7 +279,7 @@ function frame(ts){
   const wr=roomOf(md);
   if(wr!==A.rm){A.fd=Math.min(1,A.fd+dt*6);if(A.fd>=1){A.rm=wr;A.hot={};A.tv=false;A.vx=0;A.x=A.tx=wr==='living'?.45:.5;A.next=wr==='living'||wr==='play'?A.t+2:A.t+999}}else A.fd=Math.max(0,A.fd-dt*6);
   const L=layout(cw,ch);A.L=L;A.seat+=(((A.rm==='living'&&Math.abs(A.x-L.sx)<.05&&!A.mv&&A.y===0)?1:0)-A.seat)*Math.min(1,dt*3);
-  const H=ch*.55*SCALE[st],W=H*IMG.naturalWidth/IMG.naturalHeight,floor=(ch-14)+(L.b-L.sofa.sh*.55-(ch-14))*A.seat,px=cw*A.x;
+  const H=ch*.55*SCALE[st]*PD[CUR].k,W=H*IMG.naturalWidth/IMG.naturalHeight,floor=(ch-14)+(L.b-L.sofa.sh*.55-(ch-14))*A.seat,px=cw*A.x;
   if(A.tv){if(sl)A.tv=false;else S.hap=cl(S.hap+dt*.8)}
   const br=Math.sin(A.t*(sl?1:2.3))*(sl?.022:.013),slump=(md==='sad'?.05:0)+A.bed*.04;
   const ex=(A.str>0?Math.sin((1-A.str/2)*Math.PI)*.08:0)+(A.yawn>0?Math.sin((1-A.yawn/2.4)*Math.PI)*.05:0);
@@ -288,9 +292,9 @@ function frame(ts){
   for(let i=0;i<N;i++){const sy=i*sp;g.drawImage(IMG,0,sy,nw,Math.min(sp+1,nh-sy),px-dw/2+offAt((i+.5)/N),top+i*Hh/N,dw,Hh/N+.8)}
   if(A.t>A.nb){A.bl=.2;A.nb=A.t+2.5+rnd()*3.5}
   const dr=S.ene<30?.4*(1-S.ene/30):0,ys=A.yawn>0?Math.sin((1-A.yawn/2.4)*Math.PI):0,cz=Math.max(sl?1:0,A.bl>0?Math.sin(Math.PI*(1-A.bl/.2)):0,A.pet>0?.9:0,ys*.95,dr);A.bl-=dt;
-  if(cz>.04)[[.48,.333],[.69,.32]].forEach(e=>{
-    const x=px-dw/2+e[0]*dw+offAt(e[1]),y=top+e[1]*Hh,rx=dw*.07,ry=Hh*.052;
-    g.fillStyle='#f0d9b8';g.beginPath();g.ellipse(x,y,rx,ry*cz,0,0,7);g.fill();
+  if(cz>.04)PD[CUR].eyes.forEach(e=>{
+    const x=px-dw/2+e[0]*dw+offAt(e[1]),y=top+e[1]*Hh,rx=dw*PD[CUR].er[0],ry=Hh*PD[CUR].er[1];
+    g.fillStyle=PD[CUR].lid;g.beginPath();g.ellipse(x,y,rx,ry*cz,0,0,7);g.fill();
     if(cz>.85){g.strokeStyle='#4a2d1c';g.lineWidth=Math.max(1.5,dw*.009);g.lineCap='round';g.beginPath();g.arc(x,y-ry*.25,rx*.75,.15*Math.PI,.85*Math.PI);g.stroke()}
   });
   if(A.seat>.5&&A.rm==='living')frontSofa(g,L);
@@ -320,7 +324,7 @@ function say(t){const e=$('#psay');if(!e)return;e.textContent=t;e.classList.add(
 function bump(){A.jump(380)}
 function gain(x){const b=stage();S.xp+=x;if(stage()>b){say('Naik tingkat jadi '+STG[stage()][0]+'! 🎉');bump()}}
 function render(){
-  root.innerHTML=`<div class="pet"><div class="pet-top"><button class="pet-name" id="pn" title="Ganti nama"></button><span class="pet-stg" id="ps"></span></div>
+  root.innerHTML=`<div class="pet"><div class="pet-top"><button class="pet-name" id="pn" title="Ganti nama"></button><span class="pet-stg" id="ps"></span><span class="pet-sw">${Object.keys(PD).map(k=>`<button data-p="${k}" class="${k===CUR?'on':''}" aria-label="Pilih ${PD[k].name}" title="${PD[k].name}"><img src="${PD[k].src}" alt=""></button>`).join('')}</span></div>
   <div class="pet-xp"><i id="px"></i></div>
   <div class="pet-room" id="pr"><div class="pet-say" id="psay"></div><canvas class="pet-body" id="pb" aria-label="Elus peliharaan"></canvas><div class="pet-zz">Zzz</div></div>
   <div class="pet-stats">${STATS.map(s=>`<div class="pst"><span>${s[1]} ${s[2]}</span><b><i id="b-${s[0]}"></i></b></div>`).join('')}</div>
@@ -331,13 +335,19 @@ function render(){
   pb.addEventListener('pointermove',e=>{if(!dn||S.sleep||A.sc||!hit(e))return;A.moved+=Math.abs(e.clientX-lx);lx=e.clientX;if(A.moved>24)A.pet=.5});
   ['pointerup','pointercancel','pointerleave'].forEach(n=>pb.addEventListener(n,()=>{dn=false}));
   root.onclick=e=>{
-    const a=e.target.closest('[data-a]'),f=e.target.closest('[data-f]'),tb=e.target.closest('[data-t]');
+    const a=e.target.closest('[data-a]'),f=e.target.closest('[data-f]'),tb=e.target.closest('[data-t]'),pw=e.target.closest('[data-p]');
+    if(pw){switchPet(pw.dataset.p);return}
     if(tb){ftab=tb.dataset.t;update();return}
     if(e.target.closest('#pn')){const n=prompt('Nama peliharaan:',S.name);if(n&&n.trim()){S.name=n.trim().slice(0,14);save();update()}return}
     if(e.target.closest('#pb')){if(A.moved>24){A.moved=0;return}if(!hit(e))return furn(e);if(S.sleep)return say('Ssst… lagi tidur 😴');S.hap=cl(S.hap+3);gain(.5);save();bump();say('Hehe, geli! 💕');update();return}
     if(f){eat(+f.dataset.f);return}
     if(!a)return;act(a.dataset.a);
   };
+}
+function switchPet(k){
+  if(k===CUR||!PD[k])return;save();CUR=k;IMG=IMGS[k];S=load();panel='';lastKey='';endGame();
+  Object.assign(A,{sc:null,p:[],rm:'living',fd:0,x:.5,tx:.5,vx:0,tv:false,pet:0,bed:0,sq:0,sv:0,wob:0,wv:0,y:0,vy:0,idleT:0,next:A.t+3});
+  step();render();update();bump();say('Halo! 👋');
 }
 function act(k){
   if(k==='sleep'){S.sleep=!S.sleep;panel='';endGame();save();say(S.sleep?'Selamat tidur…':'Selamat pagi! ☀️');return update()}

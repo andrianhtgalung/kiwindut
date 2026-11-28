@@ -68,6 +68,7 @@ Status mode terlihat di bagian bawah sidebar.
 ## mofusand (peliharaan)
 - Tanpa sistem koin: semua makanan & minuman gratis, tapi punya efek berbeda (kenyang, hidrasi, senang, energi, bersih, sehat).
 - 13 makanan dan 7 minuman; makanan manis/berminyak menurunkan kebersihan & kesehatan.
+- Dua pet: mofusand dan Sharky (kucing berkostum hiu). Ganti lewat dua tombol bulat di atas; status masing-masing tersimpan terpisah.
 - Ruangan berganti otomatis dengan transisi: dapur (makan/minum), ruang main (mini-game), kamar mandi (mandi), kamar tidur (tidur).
 - Gerakan: berjalan dengan percepatan halus + goyang langkah, peregangan, menguap, melihat sekitar, perut bunyi saat lapar.
 - Interaksi: ketuk untuk melompat, usap/geser di badannya untuk dielus (mata menutup, hati muncul), menari mengikuti dentuman lagu yang diputar.
