@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kiwify-pwa-v13';
+const CACHE_NAME = 'kiwify-pwa-v14';
 const APP_SHELL = [
   './',
   './index.html',
