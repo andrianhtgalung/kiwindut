@@ -459,13 +459,120 @@ function renderAuthBtn(){
     b.textContent='Masuk';
   }
 }
+let chatPollTimer=null,chatPollBusy=false,chatRtWs=null,chatRtReconnect=null;
+function msgKey(m){
+  if(!m)return '';
+  return String(m.id||(m.fromId||'')+'|'+(m.toId||'')+'|'+(m.ts||m.createdAt||'')+'|'+(m.text||'')+'|'+(m.songId||''));
+}
+function mergeMessages(incoming){
+  const map=new Map();
+  MESSAGES.forEach(m=>{if(m)map.set(msgKey(m),m)});
+  (incoming||[]).forEach(m=>{if(m)map.set(msgKey(m),m)});
+  const merged=[...map.values()].sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const changed=merged.length!==MESSAGES.length||merged.some((m,i)=>msgKey(m)!==msgKey(MESSAGES[i]));
+  MESSAGES=merged;
+  return changed;
+}
+function refreshChatView(forceScroll=false){
+  if(view.type!=='messages')return;
+  const inp=$('#chat-input');
+  const sel=$('#chat-song');
+  const draft=inp?inp.value:'';
+  const songDraft=sel?sel.value:'';
+  const wasFocused=inp&&document.activeElement===inp;
+  const feedBefore=$('#chat-feed');
+  const nearBottom=forceScroll||!feedBefore||(feedBefore.scrollHeight-feedBefore.scrollTop-feedBefore.clientHeight<90);
+  renderMain(false);
+  const newInp=$('#chat-input');
+  const newSel=$('#chat-song');
+  if(newSel&&songDraft)newSel.value=songDraft;
+  if(newInp&&draft){newInp.value=draft}
+  if(newInp&&wasFocused){newInp.focus()}
+  const feedAfter=$('#chat-feed');
+  if(feedAfter&&nearBottom)feedAfter.scrollTop=feedAfter.scrollHeight;
+}
 async function syncSocial(){
   if(!SERVER)return;
   try{(await api('songs')).forEach(addServerSong)}catch(e){}
   try{USERS=(await api('users')).users||[]}catch(e){}
   if(USER){
-    try{MESSAGES=(await api('messages')).messages||[]}catch(e){}
+    try{
+      const fresh=(await api('messages')).messages||[];
+      MESSAGES=fresh.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
+    }catch(e){}
   }else{MESSAGES=[]}
+}
+async function pollMessages(){
+  if(!SERVER||!USER||chatPollBusy)return;
+  chatPollBusy=true;
+  try{
+    const nextMsgs=(await api('messages')).messages||[];
+    if(mergeMessages(nextMsgs)){
+      refreshChatView(false);
+    }
+  }catch(e){}finally{
+    chatPollBusy=false;
+  }
+}
+function connectRealtimeChat(){
+  if(typeof WebSocket==='undefined'||typeof SB_URL==='undefined'||typeof SB_KEY==='undefined')return;
+  if(chatRtWs){try{chatRtWs.close()}catch(e){}chatRtWs=null}
+  clearTimeout(chatRtReconnect);
+  if(!SERVER||!USER)return;
+  try{
+    const wsUrl=SB_URL.replace(/^http/i,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(SB_KEY)+'&vsn=1.0.0';
+    const ws=new WebSocket(wsUrl);
+    chatRtWs=ws;
+    ws.onopen=()=>{
+      ws.send(JSON.stringify({
+        topic:'realtime:public:gelombang_messages',
+        event:'phx_join',
+        payload:{config:{broadcast:{ack:false,self:false},presence:{key:''},postgres_changes:[{event:'INSERT',schema:'public',table:'gelombang_messages'}]}},
+        ref:'1'
+      }));
+    };
+    ws.onmessage=ev=>{
+      try{
+        const msg=JSON.parse(ev.data);
+        const rec=msg&&msg.payload&&msg.payload.data&&msg.payload.data.record;
+        if(!rec||!USER)return;
+        const uid=String(USER.id);
+        if(String(rec.from_id)!==uid&&String(rec.to_id)!==uid)return;
+        const parsed={
+          id:rec.id,
+          fromId:rec.from_id,
+          fromName:rec.from_name,
+          toId:rec.to_id,
+          toName:rec.to_name,
+          text:rec.text||'',
+          songId:rec.song_id||'',
+          songTitle:rec.song_title||'',
+          createdAt:rec.created_at,
+          ts:Math.floor(new Date(rec.created_at||Date.now()).getTime()/1000)
+        };
+        if(mergeMessages([parsed])){
+          refreshChatView(false);
+        }
+      }catch(e){}
+    };
+    ws.onclose=()=>{
+      chatRtWs=null;
+      if(SERVER&&USER)chatRtReconnect=setTimeout(connectRealtimeChat,2500);
+    };
+    ws.onerror=()=>{try{ws.close()}catch(e){}};
+  }catch(e){}
+}
+function startChatPolling(){
+  clearInterval(chatPollTimer);
+  connectRealtimeChat();
+  chatPollTimer=setInterval(()=>{
+    if(!document.hidden)pollMessages();
+  },1200);
+}
+function stopChatPolling(){
+  clearInterval(chatPollTimer);chatPollTimer=null;
+  clearTimeout(chatRtReconnect);chatRtReconnect=null;
+  if(chatRtWs){try{chatRtWs.close()}catch(e){}chatRtWs=null}
 }
 
 /* ============ dynamic accent, theme & sleep timer ============ */
@@ -738,8 +845,39 @@ function renderMain(reset){
       const text=inp.value.trim(),songId=sel.value;
       if(!text&&!songId)return;
       try{
-        const res=await api('send_msg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId:CHAT_WITH,text,songId})});
-        MESSAGES.push(res.message);renderMain(false);
+        const nowSec=Math.floor(Date.now()/1000);
+        const tempId='tmp_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+        const targetPeer=USERS.find(x=>String(x.id)===String(CHAT_WITH));
+        const songObj=songId?get(songId):null;
+        const optimisticMsg={
+          id:tempId,
+          _pending:true,
+          fromId:USER.id,
+          fromName:USER.username,
+          toId:CHAT_WITH,
+          toName:targetPeer?targetPeer.username:'',
+          text,
+          songId:songId||'',
+          songTitle:songObj?songObj.title:'',
+          createdAt:new Date().toISOString(),
+          ts:nowSec
+        };
+        MESSAGES.push(optimisticMsg);
+        inp.value='';
+        if(sel)sel.value='';
+        refreshChatView(true);
+        try{
+          const res=await api('send_msg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId:CHAT_WITH,text,songId,songTitle:optimisticMsg.songTitle})});
+          MESSAGES=MESSAGES.filter(m=>m.id!==tempId);
+          if(res&&res.message)mergeMessages([res.message]);
+          refreshChatView(true);
+        }catch(sendErr){
+          MESSAGES=MESSAGES.filter(m=>m.id!==tempId);
+          inp.value=text;
+          if(sel&&songId)sel.value=songId;
+          refreshChatView(false);
+          throw sendErr;
+        }
       }catch(err){toast(err.message)}
     };
   }else{
@@ -904,6 +1042,7 @@ function openAuthModal(){
       body:`<p>Masuk sebagai <b>${esc(USER.username)}</b>. Semua playlist, lagu disukai, pesan, dan unggahan lagu terhubung ke akun ini.</p>`,
       onOk:async()=>{
         await api('logout',{method:'POST'});
+        stopChatPolling();
         USER=null;MESSAGES=[];
         applyState(readLocal());refresh();toast('Berhasil keluar');
       }});
@@ -921,6 +1060,7 @@ function openAuthModal(){
         const res=await api(mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
         USER=res.user;
         await syncSocial();
+        startChatPolling();
         let st=null;try{st=(await api('state')).state}catch(e){}
         applyState(st);
         refresh();
@@ -1125,7 +1265,9 @@ clockTick();
   if(SERVER){
     await syncSocial();
     try{d=(await api('state')).state}catch(e){}
+    if(USER)startChatPolling();
   }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SERVER&&USER)pollMessages()});
   if(!d&&!USER)d=readLocal();
   applyState(d);
   if(SERVER&&!d)save();
