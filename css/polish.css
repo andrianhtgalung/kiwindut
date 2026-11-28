@@ -118,3 +118,12 @@ input[type=range]{height:5px}.pb-seek input[type=range]:hover{height:7px}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* ===== mofusand: menu makanan & minuman ===== */
+.pet-tabs{display:flex;gap:8px;margin-bottom:10px}
+.pet-tabs button{flex:1;padding:10px;border-radius:999px;background:var(--raise);border:1px solid var(--line);font-weight:700}
+.pet-tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.pet-food{grid-template-columns:repeat(3,1fr);max-height:262px;overflow:auto;padding:2px;scrollbar-width:thin}
+@media (min-width:520px){.pet-food{grid-template-columns:repeat(4,1fr)}}
+.pet-food button{padding:10px 6px}.pet-food b{font-size:12.5px}.pet-food small{font-size:10.5px;text-align:center}
+.pet-food button:hover{transform:translateY(-3px);border-color:var(--accent);background:var(--hover)}

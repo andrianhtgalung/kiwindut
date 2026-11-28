@@ -64,3 +64,9 @@ Status mode terlihat di bagian bawah sidebar.
 - Folder `data/` dan `music/` harus bisa ditulis oleh PHP.
 - Font diambil dari Google Fonts; tanpa internet, tampilan memakai font sistem.
 - Nama file `Artis - Judul.mp3` otomatis dipecah menjadi artis dan judul.
+
+## mofusand (peliharaan)
+- Tanpa sistem koin: semua makanan & minuman gratis, tapi punya efek berbeda (kenyang, hidrasi, senang, energi, bersih, sehat).
+- 13 makanan dan 7 minuman; makanan manis/berminyak menurunkan kebersihan & kesehatan.
+- Gerakan: berjalan dengan percepatan halus + goyang langkah, peregangan, menguap, melihat sekitar, perut bunyi saat lapar.
+- Interaksi: ketuk untuk melompat, usap/geser di badannya untuk dielus (mata menutup, hati muncul), menari mengikuti dentuman lagu yang diputar.
