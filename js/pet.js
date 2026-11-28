@@ -1,8 +1,8 @@
 /* Cinna — peliharaan Cinnamon Roll (ala Pou) */
 (function(){
 const KEY='kiwify.pet.v1';
-const STG=[['Adonan',0],['Bayi',30],['Anak',120],['Remaja',300],['Dewasa',600]];
-const SCALE=[.55,.7,.82,.92,1];
+const STG=[['Bayi',0],['Anak',30],['Remaja',120],['Dewasa',300],['Raja Laut',600]];
+const SCALE=[.5,.62,.75,.88,1];
 const FOODS=[['🥛','Susu',0,15,0],['🍎','Apel',5,25,0],['🧁','Kue',12,40,12]];
 const STATS=[['hun','🍽️','Kenyang'],['hap','😊','Senang'],['ene','⚡','Energi'],['cln','🫧','Bersih']];
 const cl=v=>Math.max(0,Math.min(100,v));
@@ -26,34 +26,68 @@ function mood(){
   const a=(S.hun+S.hap+S.ene+S.cln)/4;
   return a<35?'sad':a<62?'meh':'happy';
 }
-function svg(st,md){
-  const ink='#3a1c0c';
-  const eyes=md==='sleep'?`<path d="M80 99q7 6 14 0M106 99q7 6 14 0" stroke="${ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
-    :`<circle cx="88" cy="98" r="6" fill="${ink}"/><circle cx="112" cy="98" r="6" fill="${ink}"/><circle cx="90" cy="95.5" r="2" fill="#fff"/><circle cx="114" cy="95.5" r="2" fill="#fff"/>`;
-  const mouth={happy:'M89 110q11 14 22 0',meh:'M92 116h16',sad:'M91 120q9-10 18 0',hungry:'M92 112q8 10 16 0z',sleep:'M96 115q4 3 8 0'}[md];
-  const cheeks=md==='happy'?'<circle cx="78" cy="110" r="5" fill="#ff9aa2" opacity=".7"/><circle cx="122" cy="110" r="5" fill="#ff9aa2" opacity=".7"/>':'';
-  const body=st===0?`<ellipse cx="100" cy="112" rx="70" ry="62" fill="#e3a863"/><ellipse cx="100" cy="112" rx="70" ry="62" fill="none" stroke="#b9772f" stroke-width="5"/><ellipse cx="78" cy="78" rx="18" ry="9" fill="#fff" opacity=".25"/>`
-    :`<circle cx="100" cy="105" r="78" fill="#dc9b50"/><circle cx="100" cy="105" r="78" fill="none" stroke="#b9772f" stroke-width="6"/><path d="M100 105a9 9 0 0 1 18 0a18 18 0 0 1-36 0a27 27 0 0 1 54 0a36 36 0 0 1-72 0a45 45 0 0 1 90 0" fill="none" stroke="#8a4b1c" stroke-width="7" stroke-linecap="round"/><circle cx="100" cy="105" r="35" fill="#fff4e6"/><ellipse cx="82" cy="82" rx="14" ry="6" fill="#fff" opacity=".5"/>`;
-  const spr=st>=2?[[45,70,30],[150,60,-20],[160,130,50],[40,140,-40],[120,38,10]].map(p=>`<rect x="${p[0]}" y="${p[1]}" width="9" height="3.5" rx="1.7" fill="#ff6fa0" transform="rotate(${p[2]} ${p[0]} ${p[1]})"/>`).join(''):'';
-  const top=st===3?'<path d="M100 28q4-16 16-18" stroke="#3b7a2e" stroke-width="3" fill="none"/><circle cx="100" cy="32" r="10" fill="#e0243a"/><circle cx="96" cy="28" r="3" fill="#fff" opacity=".6"/>'
-    :st===4?'<path d="M66 30l8-24 26 16 26-16 8 24z" fill="#f5c542" stroke="#c99a1b" stroke-width="3" stroke-linejoin="round"/><circle cx="74" cy="8" r="3.5" fill="#e0243a"/><circle cx="100" cy="22" r="3.5" fill="#3aa0ff"/><circle cx="126" cy="8" r="3.5" fill="#e0243a"/>':'';
-  return`<svg viewBox="0 0 200 200" width="100%" height="100%"><ellipse cx="100" cy="188" rx="${50*SCALE[st]+20}" ry="7" fill="#000" opacity=".25"/>${body}${spr}${top}${eyes}${cheeks}<path d="${mouth}" stroke="${ink}" stroke-width="3.5" fill="${md==='hungry'?'#7a2d1b':'none'}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const IMG=new Image();IMG.src='icons/pet.png';
+const A={x:.5,tx:.5,y:0,vy:0,sq:0,sv:0,wob:0,wv:0,t:0,next:0,hop:0,ts:0,box:null};
+let raf=0;
+A.jump=v=>{if(A.y>1)return;A.vy=v;A.sq=-.12;A.wv+=(Math.random()-.5)*4};
+function physics(dt,md){
+  const sl=md==='sleep';
+  if(A.y>0||A.vy>0){A.vy-=1900*dt;A.y+=A.vy*dt;if(A.y<=0){const im=-A.vy;A.y=0;A.vy=0;A.sv+=Math.min(3,im/380);A.wv+=(Math.random()-.5)*3}}
+  A.sv+=(-170*A.sq-9*A.sv)*dt;A.sq+=A.sv*dt;
+  A.wv+=(-55*A.wob-4.5*A.wv)*dt;A.wob+=A.wv*dt;
+  if(sl){A.tx=A.x;return}
+  if(A.t>A.next){A.tx=.22+Math.random()*.56;A.next=A.t+4+Math.random()*6}
+  const d=A.tx-A.x;A.mv=Math.abs(d)>.008;
+  if(A.mv&&md!=='hungry'||A.mv&&Math.random()<.5){
+    A.x+=Math.sign(d)*(md==='sad'?.06:.11)*dt;
+    if(A.y===0&&A.t>A.hop){A.jump(md==='sad'?150:230);A.hop=A.t+(md==='sad'?.8:.5)}
+  }else if(md==='happy'&&A.y===0&&Math.random()<.1*dt*10/10)A.jump(330);
+  A.lean=A.mv?Math.sign(d)*9:0;
 }
+function hit(e){const r=$('#pb').getBoundingClientRect(),b=A.box;if(!b)return true;const x=e.clientX-r.left,y=e.clientY-r.top;return x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h}
+function frame(ts){
+  const cv=root&&document.body.contains(root)?$('#pb'):null;
+  if(!cv){raf=0;return}
+  raf=requestAnimationFrame(frame);
+  if(!IMG.naturalWidth)return;
+  const dt=Math.min(.05,(ts-(A.ts||ts))/1000);A.ts=ts;A.t+=dt;
+  const md=mood(),st=stage(),sl=md==='sleep',dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+  if(!cw||!ch)return;
+  if(cv.width!==Math.round(cw*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
+  physics(dt,md);
+  const H=ch*.78*SCALE[st],W=H*IMG.naturalWidth/IMG.naturalHeight,floor=ch-14,px=cw*A.x;
+  const br=Math.sin(A.t*(sl?1:2.3))*(sl?.022:.013),slump=md==='sad'?.05:0;
+  const sY=1-A.sq+br-slump,sX=1+A.sq*.6-br*.5+slump*.5,Hh=H*sY,dw=W*sX,top=floor-A.y-Hh;
+  const amp={happy:6,meh:3.5,sad:1.8,hungry:2.5,sleep:0}[md],base=sl?7:A.lean||0;
+  const sh=1-Math.min(.5,A.y/320);
+  g.fillStyle='rgba(0,0,0,.26)';g.beginPath();g.ellipse(px,floor+3,W*.34*sh,7*sh,0,0,7);g.fill();
+  const N=60,nw=IMG.naturalWidth,nh=IMG.naturalHeight,sp=nh/N,tr=md==='hungry'?Math.sin(A.t*45)*1.1:0;
+  for(let i=0;i<N;i++){
+    const h=(i+.5)/N,k=Math.pow(1-h,1.4);
+    const off=k*(Math.sin(A.t*1.1-(1-h)*1.1)*amp+A.wob*16+base)+tr;
+    const sy=i*sp;
+    g.drawImage(IMG,0,sy,nw,Math.min(sp+1,nh-sy),px-dw/2+off,top+i*Hh/N,dw,Hh/N+.8);
+  }
+  A.box={x:px-dw/2,y:top,w:dw,h:Hh};
+}
+function chomp(){for(let k=0;k<3;k++)setTimeout(()=>{A.sv+=1.8},k*230)}
+function shake(){for(let k=0;k<6;k++)setTimeout(()=>{A.wv+=(k%2?-1:1)*9},k*120)}
 const $=s=>root&&root.querySelector(s);
 function say(t){const e=$('#psay');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>e.classList.remove('on'),2200)}
-function bump(){const b=$('#pb');if(!b)return;b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}
+function bump(){A.jump(380)}
 function gain(x){const b=stage();S.xp+=x;if(stage()>b){say('Naik tingkat jadi '+STG[stage()][0]+'! 🎉');bump()}}
 function render(){
   root.innerHTML=`<div class="pet"><div class="pet-top"><button class="pet-name" id="pn" title="Ganti nama"></button><span class="pet-stg" id="ps"></span><span class="pet-coin" id="pc"></span></div>
   <div class="pet-xp"><i id="px"></i></div>
-  <div class="pet-room" id="pr"><div class="pet-say" id="psay"></div><div class="pet-body" id="pb" role="button" aria-label="Elus peliharaan"></div><div class="pet-zz">Zzz</div></div>
+  <div class="pet-room" id="pr"><div class="pet-say" id="psay"></div><canvas class="pet-body" id="pb" aria-label="Elus peliharaan"></canvas><div class="pet-zz">Zzz</div></div>
   <div class="pet-stats">${STATS.map(s=>`<div class="pst"><span>${s[1]} ${s[2]}</span><b><i id="b-${s[0]}"></i></b></div>`).join('')}</div>
   <div class="pet-acts"><button data-a="feed">🍽️<small>Makan</small></button><button data-a="play">🎮<small>Main</small></button><button data-a="bath">🫧<small>Mandi</small></button><button data-a="sleep" id="a-sleep">🌙<small>Tidur</small></button></div>
   <div class="pet-panel" id="pp"></div></div>`;
   root.onclick=e=>{
     const a=e.target.closest('[data-a]'),f=e.target.closest('[data-f]');
     if(e.target.closest('#pn')){const n=prompt('Nama peliharaan:',S.name);if(n&&n.trim()){S.name=n.trim().slice(0,14);save();update()}return}
-    if(e.target.closest('#pb')){if(S.sleep)return say('Ssst… lagi tidur 😴');S.hap=cl(S.hap+3);gain(.5);save();bump();say('Hehe, geli! 💕');update();return}
+    if(e.target.closest('#pb')){if(!hit(e))return;if(S.sleep)return say('Ssst… lagi tidur 😴');S.hap=cl(S.hap+3);gain(.5);save();bump();say('Hehe, geli! 💕');update();return}
     if(f){eat(+f.dataset.f);return}
     if(!a)return;act(a.dataset.a);
   };
@@ -63,14 +97,14 @@ function act(k){
   if(S.sleep)return say('Ssst… lagi tidur 😴');
   if(k==='feed'){panel=panel==='feed'?'':'feed';endGame()}
   if(k==='play'){panel='game';startGame()}
-  if(k==='bath'){S.cln=cl(S.cln+35);S.hap=cl(S.hap-2);gain(4);bump();panel='';endGame();save();say('Bersih dan wangi! 🫧')}
+  if(k==='bath'){S.cln=cl(S.cln+35);S.hap=cl(S.hap-2);gain(4);shake();panel='';endGame();save();say('Bersih dan wangi! 🫧')}
   update();
 }
 function eat(i){
   const f=FOODS[i];
   if(S.coins<f[2])return say('Koin kurang 🪙');
   if(S.hun>=98)return say('Sudah kenyang 😋');
-  S.coins-=f[2];S.hun=cl(S.hun+f[3]);S.hap=cl(S.hap+f[4]);gain(5);save();bump();say('Nyam nyam! '+f[0]);update();
+  S.coins-=f[2];S.hun=cl(S.hun+f[3]);S.hap=cl(S.hap+f[4]);gain(5);save();chomp();say('Nyam nyam! '+f[0]);update();
 }
 function endGame(){if(game){clearInterval(game.t1);clearInterval(game.t2);game=null}}
 function startGame(){
@@ -96,7 +130,6 @@ function update(){
   const lo=STG[st][1],hi=STG[st+1]?STG[st+1][1]:lo;
   $('#px').style.width=(hi>lo?cl((S.xp-lo)/(hi-lo)*100):100)+'%';
   STATS.forEach(s=>{const e=$('#b-'+s[0]);e.style.width=S[s[0]]+'%';e.className=S[s[0]]<25?'low':''});
-  if(k!==lastKey){lastKey=k;$('#pb').innerHTML=svg(st,md);$('#pb').style.setProperty('--sc',SCALE[st])}
   $('#pr').classList.toggle('night',S.sleep);
   $('#a-sleep').innerHTML=S.sleep?'☀️<small>Bangun</small>':'🌙<small>Tidur</small>';
   const pp=$('#pp');
@@ -108,5 +141,5 @@ function tick(){
   if(!root||!document.body.contains(root)){clearInterval(tm);endGame();root=null;return}
   step();update();
 }
-window.KiwiPet={mount(el){root=el;S=load();panel='';lastKey='';endGame();step();render();update();clearInterval(tm);tm=setInterval(tick,1000)}};
+window.KiwiPet={mount(el){root=el;if(!raf)raf=requestAnimationFrame(frame);S=load();panel='';lastKey='';endGame();step();render();update();clearInterval(tm);tm=setInterval(tick,1000)}};
 })();

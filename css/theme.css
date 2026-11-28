@@ -45,3 +45,6 @@ body{background:radial-gradient(1000px 600px at 85% -10%,rgba(240,160,75,.16),tr
 .pg-area{position:relative;height:230px;border-radius:18px;background:var(--raise);border:1px solid var(--line);overflow:hidden}
 .pg-it{position:absolute;top:-40px;font-size:30px;animation:pgfall 2.4s linear forwards;background:none}
 @keyframes pgfall{to{top:235px}}
+
+.pet-body{position:absolute;inset:0;width:100%;height:100%;margin:0;animation:none!important;transform:none!important;cursor:pointer;z-index:1}
+.pet-say,.pet-zz{z-index:2}
