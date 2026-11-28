@@ -1,0 +1,47 @@
+/* Tampilan baru: hangat ala kedai kayu manis */
+:root{--accent:#f0a04b;--accent-text:#ffc078;--bg:#0b0707;--surface:rgba(26,16,13,.82);--surface-solid:#1a100d;--raise:rgba(44,28,22,.78);--raise-solid:#2c1c16;--hover:rgba(66,42,32,.86);--muted:#b39a8f;--fg:#fff4ea}
+body{background:radial-gradient(1000px 600px at 85% -10%,rgba(240,160,75,.16),transparent 60%),radial-gradient(800px 500px at -10% 110%,rgba(220,90,110,.12),transparent 60%),var(--bg)!important}
+.brand{background:linear-gradient(90deg,#ffd9a8,#f0a04b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand-mark{-webkit-text-fill-color:initial}
+.nav button.on,.lib-item.on{background:linear-gradient(90deg,rgba(240,160,75,.2),transparent);color:var(--fg)}
+.card,.qt,.top-card{transition:transform .2s,box-shadow .2s}
+.card:hover,.qt:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,0,0,.5)}
+.cv img,.card img{border-radius:14px}
+.topbar{backdrop-filter:blur(14px)}
+/* ===== Peliharaan ===== */
+.pet{max-width:560px;margin:0 auto;display:grid;gap:12px;padding:6px 4px 90px}
+.pet-top{display:flex;align-items:center;gap:10px}
+.pet-name{font:800 26px var(--f-display);color:var(--fg);padding:0}
+.pet-stg{background:rgba(240,160,75,.18);color:var(--accent-text);border-radius:99px;padding:3px 11px;font-size:12px;font-weight:700}
+.pet-coin{margin-left:auto;background:var(--raise);border:1px solid var(--line);border-radius:99px;padding:5px 13px;font-weight:700}
+.pet-xp{height:7px;border-radius:9px;background:var(--raise);overflow:hidden}
+.pet-xp i{display:block;height:100%;background:linear-gradient(90deg,#f0a04b,#ff6f91);transition:width .4s}
+.pet-room{position:relative;height:320px;border-radius:24px;overflow:hidden;border:1px solid var(--line-strong);background:linear-gradient(#ffe2bf 0 62%,#c98b57 62%);display:grid;place-items:end center;transition:filter .6s}
+.pet-room::before{content:"";position:absolute;left:10%;top:14%;width:70px;height:70px;border-radius:12px;background:#9fd8ff;border:5px solid #fff4e6;box-shadow:inset 0 0 0 2px #c9ecff}
+.pet-room.night{filter:brightness(.38) saturate(.7)}
+.pet-body{width:230px;height:230px;margin-bottom:10px;cursor:pointer;transform:scale(var(--sc,1));transform-origin:50% 92%;animation:petidle 2.6s ease-in-out infinite;position:relative}
+.pet-body.bump{animation:petbump .5s}
+.pet-room.night .pet-body{animation:petidle 5s ease-in-out infinite}
+@keyframes petidle{50%{transform:scale(var(--sc,1)) translateY(-6px) scaleY(1.03)}}
+@keyframes petbump{30%{transform:scale(calc(var(--sc,1)*1.12)) translateY(-18px)}}
+.pet-say{position:absolute;top:14px;right:14px;background:#fff;color:#3a1c0c;border-radius:14px;padding:7px 12px;font-weight:700;font-size:13px;opacity:0;transform:translateY(6px);transition:.25s;max-width:60%}
+.pet-say.on{opacity:1;transform:none}
+.pet-zz{position:absolute;top:30%;left:62%;font:800 22px var(--f-display);color:#fff;opacity:0}
+.pet-room.night .pet-zz{opacity:1;animation:zz 2s infinite}
+@keyframes zz{50%{transform:translateY(-12px);opacity:.4}}
+.pet-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.pst span{font-size:12px;color:var(--muted);font-weight:600}
+.pst b{display:block;height:9px;border-radius:9px;background:var(--raise);overflow:hidden;margin-top:4px}
+.pst i{display:block;height:100%;background:linear-gradient(90deg,#7bd88f,#e8d66a);transition:width .4s}
+.pst i.low{background:#ff6b6b}
+.pet-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pet-acts button{display:grid;gap:3px;place-items:center;padding:12px 4px;border-radius:18px;background:var(--raise);border:1px solid var(--line);font-size:24px;color:var(--fg);transition:transform .15s,background .15s}
+.pet-acts button:hover{background:var(--hover);transform:translateY(-3px)}
+.pet-acts small{font-size:11px;font-weight:700;color:var(--muted)}
+.pet-food{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pet-food button{display:grid;place-items:center;gap:2px;padding:12px;border-radius:16px;background:var(--raise);border:1px solid var(--line-strong);color:var(--fg)}
+.pet-food span{font-size:30px}.pet-food small{color:var(--accent-text)}
+.pg-hud{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:6px}
+.pg-area{position:relative;height:230px;border-radius:18px;background:var(--raise);border:1px solid var(--line);overflow:hidden}
+.pg-it{position:absolute;top:-40px;font-size:30px;animation:pgfall 2.4s linear forwards;background:none}
+@keyframes pgfall{to{top:235px}}

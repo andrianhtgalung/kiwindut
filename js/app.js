@@ -34,6 +34,7 @@ const I={
   send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
   share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>'
 };
+I.pet='<circle cx="12" cy="12" r="8"/><path d="M12 12a1.5 1.5 0 0 1 3 0a3 3 0 0 1-6 0a4.5 4.5 0 0 1 9 0"/>';
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
 /* ============ utils ============ */
@@ -1143,6 +1144,8 @@ function renderMain(reset){
   if(view.type==='search'){
     if(!$('#q')||reset){el.className='view';el.innerHTML=vSearchShell();$('#q').value=QUERY;$('#q').addEventListener('input',e=>{QUERY=e.target.value;LISTS.length=0;$('#results').innerHTML=vResults()});if(reset&&window.innerWidth>760)$('#q').focus()}
     $('#results').innerHTML=vResults();
+  }else if(view.type==='pet'){
+    el.className='view';el.innerHTML='<div id="pet-root"></div>';window.KiwiPet&&KiwiPet.mount($('#pet-root'));
   }else if(view.type==='messages'){
     el.className='view';
     el.innerHTML=vMessages();
@@ -1204,7 +1207,8 @@ function renderMain(reset){
 function renderSide(){
   $('#nav').innerHTML=`<button class="${view.type==='home'?'on':''}" data-act="go" data-go="home">${ic('home')} Beranda</button>
     <button class="${view.type==='search'?'on':''}" data-act="go" data-go="search">${ic('search')} Cari</button>
-    <button class="${view.type==='messages'?'on':''}" data-act="go" data-go="messages">${ic('msg')} Pesan & Berbagi</button>`;
+    <button class="${view.type==='messages'?'on':''}" data-act="go" data-go="messages">${ic('msg')} Pesan & Berbagi</button>
+    <button class="${view.type==='pet'?'on':''}" data-act="go" data-go="pet">${ic('pet')} Cinna Pet</button>`;
   $('#lib').innerHTML=libItems();
 }
 function renderPanel(){
@@ -1669,6 +1673,7 @@ $('#pb-like').innerHTML=ic('heart');
 $('#tabbar').innerHTML=`<button data-act="go" data-go="home">${ic('home','lg')}Beranda</button>
   <button data-act="go" data-go="search">${ic('search','lg')}Cari</button>
   <button data-act="go" data-go="messages">${ic('msg','lg')}Pesan</button>
+  <button data-act="go" data-go="pet">${ic('pet','lg')}Pet</button>
   <button data-act="go" data-go="library">${ic('library','lg')}Koleksi</button>`;
 clockTick();
 (async function boot(){
