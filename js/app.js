@@ -268,10 +268,25 @@ async function sbHash(pw){
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 function sbLoadUser(){
-  try{const u=JSON.parse(localStorage.getItem(SB_USER_KEY)||'null');return u&&u.id&&u.username?u:null}catch(e){return null}
+  try{
+    const u=JSON.parse(localStorage.getItem(SB_USER_KEY)||'null');
+    if(!u||!u.id||!u.username)return null;
+    return {id:u.id,username:u.username,bio:u.bio||'',avatar:u.avatar||''};
+  }catch(e){return null}
 }
 function sbSaveUser(u){
-  try{if(u)localStorage.setItem(SB_USER_KEY,JSON.stringify(u));else localStorage.removeItem(SB_USER_KEY)}catch(e){}
+  try{
+    if(u)localStorage.setItem(SB_USER_KEY,JSON.stringify({id:u.id,username:u.username,bio:u.bio||'',avatar:u.avatar||''}));
+    else localStorage.removeItem(SB_USER_KEY);
+  }catch(e){}
+}
+function extractProfile(row){
+  if(!row)return {bio:'',avatar:''};
+  const stProf=(row.state&&typeof row.state==='object'&&row.state._profile)||{};
+  return {
+    bio:typeof row.bio==='string'?row.bio:(stProf.bio||''),
+    avatar:typeof row.avatar==='string'?row.avatar:(stProf.avatar||'')
+  };
 }
 async function sbReq(path,opts={}){
   const r=await fetch(`${SB_URL}/rest/v1/${path}`,{...opts,headers:sbHeaders(opts.headers||{})});
@@ -307,9 +322,10 @@ async function api(action,opts={}){
     const exists=await sbReq(`${SB_TABLE}?select=id,username&username=ilike.${encodeURIComponent(username)}`);
     if(Array.isArray(exists)&&exists.length>0)throw new Error('Username sudah digunakan.');
     const password_hash=await sbHash(password);
-    const created=await sbReq(SB_TABLE,{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({username,password_hash,state:{}})});
+    const created=await sbReq(SB_TABLE,{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({username,password_hash,state:{_profile:{bio:'',avatar:''}}})});
     const row=Array.isArray(created)?created[0]:created;
-    const u={id:row.id,username:row.username};
+    const prof=extractProfile(row);
+    const u={id:row.id,username:row.username,bio:prof.bio,avatar:prof.avatar};
     sbSaveUser(u);
     return {ok:true,user:u};
   }
@@ -317,11 +333,17 @@ async function api(action,opts={}){
   if(action==='login'){
     const username=String(body.username||'').trim();
     const password=String(body.password||'');
-    const rows=await sbReq(`${SB_TABLE}?select=id,username,password_hash,state&username=ilike.${encodeURIComponent(username)}`);
+    let rows=null;
+    try{
+      rows=await sbReq(`${SB_TABLE}?select=id,username,password_hash,bio,avatar,state&username=ilike.${encodeURIComponent(username)}`);
+    }catch(e){
+      rows=await sbReq(`${SB_TABLE}?select=id,username,password_hash,state&username=ilike.${encodeURIComponent(username)}`);
+    }
     const ph=await sbHash(password);
     const match=(rows||[]).find(r=>r.password_hash===ph);
     if(!match)throw new Error('Username atau password salah.');
-    const u={id:match.id,username:match.username};
+    const prof=extractProfile(match);
+    const u={id:match.id,username:match.username,bio:prof.bio,avatar:prof.avatar};
     sbSaveUser(u);
     return {ok:true,user:u};
   }
@@ -331,21 +353,64 @@ async function api(action,opts={}){
     return {ok:true};
   }
 
+  if(action==='update_profile'){
+    const u=sbLoadUser();
+    if(!u)throw new Error('Silakan masuk terlebih dahulu.');
+    const bio=String(body.bio??'').trim().slice(0,160);
+    const avatar=String(body.avatar??'');
+    if(avatar&&avatar.length>350000)throw new Error('Ukuran foto profil terlalu besar. Pilih gambar lain.');
+    const nowIso=new Date().toISOString();
+    let curState={};
+    try{
+      const rows=await sbReq(`${SB_TABLE}?select=state&id=eq.${encodeURIComponent(u.id)}`);
+      if(rows&&rows[0]&&rows[0].state&&typeof rows[0].state==='object')curState=rows[0].state;
+    }catch(e){}
+    const nextState={...curState,_profile:{bio,avatar}};
+    try{
+      await sbReq(`${SB_TABLE}?id=eq.${encodeURIComponent(u.id)}`,{
+        method:'PATCH',
+        headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({bio,avatar,state:nextState,updated_at:nowIso})
+      });
+    }catch(e){
+      await sbReq(`${SB_TABLE}?id=eq.${encodeURIComponent(u.id)}`,{
+        method:'PATCH',
+        headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({state:nextState,updated_at:nowIso})
+      });
+    }
+    const updatedUser={...u,bio,avatar};
+    sbSaveUser(updatedUser);
+    return {ok:true,user:updatedUser};
+  }
+
   if(action==='state'){
     const u=sbLoadUser();
     if(!u)return {ok:true,state:null};
-    const rows=await sbReq(`${SB_TABLE}?select=state&id=eq.${encodeURIComponent(u.id)}`);
-    const st=rows&&rows[0]?rows[0].state:null;
+    let rows=null;
+    try{
+      rows=await sbReq(`${SB_TABLE}?select=bio,avatar,state&id=eq.${encodeURIComponent(u.id)}`);
+    }catch(e){
+      rows=await sbReq(`${SB_TABLE}?select=state&id=eq.${encodeURIComponent(u.id)}`);
+    }
+    const row=rows&&rows[0]?rows[0]:null;
+    if(row&&USER&&String(USER.id)===String(u.id)){
+      const prof=extractProfile(row);
+      USER={...USER,bio:prof.bio,avatar:prof.avatar};
+      sbSaveUser(USER);
+    }
+    const st=row?row.state:null;
     return {ok:true,state:st&&Object.keys(st).length>0?st:null};
   }
 
   if(action==='save'){
     const u=sbLoadUser();
     if(!u)return {ok:true};
+    const payload={...body,_profile:{bio:(USER&&USER.bio)||u.bio||'',avatar:(USER&&USER.avatar)||u.avatar||''}};
     await sbReq(`${SB_TABLE}?id=eq.${encodeURIComponent(u.id)}`,{
       method:'PATCH',
       headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({state:body,updated_at:new Date().toISOString()})
+      body:JSON.stringify({state:payload,updated_at:new Date().toISOString()})
     });
     return {ok:true};
   }
@@ -353,11 +418,19 @@ async function api(action,opts={}){
   if(action==='users'){
     let rows=null;
     try{
-      rows=await sbReq(`${SB_TABLE}?select=id,username,last_seen,updated_at&limit=100`);
+      rows=await sbReq(`${SB_TABLE}?select=id,username,bio,avatar,state,last_seen,updated_at&limit=100`);
     }catch(e){
-      rows=await sbReq(`${SB_TABLE}?select=id,username,updated_at&limit=100`);
+      try{
+        rows=await sbReq(`${SB_TABLE}?select=id,username,state,last_seen,updated_at&limit=100`);
+      }catch(e2){
+        rows=await sbReq(`${SB_TABLE}?select=id,username,updated_at&limit=100`);
+      }
     }
-    return {ok:true,users:rows||[]};
+    const normalized=(rows||[]).map(r=>{
+      const prof=extractProfile(r);
+      return {id:r.id,username:r.username,bio:prof.bio,avatar:prof.avatar,last_seen:r.last_seen,updated_at:r.updated_at};
+    });
+    return {ok:true,users:normalized};
   }
 
   if(action==='heartbeat'){
@@ -491,6 +564,7 @@ async function api(action,opts={}){
   }
 
   return {ok:true};
+
 }
 function addServerSong(s){
   const t={id:s.id,title:s.title,artist:s.artist||'File lokal',album:'Komunitas',genre:'Lokal',dur:+s.duration||0,
@@ -520,13 +594,26 @@ function save(){
   if(SERVER){clearTimeout(saveT);saveT=setTimeout(()=>{
     api('save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).catch(err=>toast('Gagal menyimpan ke server: '+err.message))},400)}
 }
+function renderUserAvatar(u,cls='chat-avatar'){
+  const name=(u&&u.username)||'?';
+  const av=(u&&u.avatar)||'';
+  if(av){
+    return `<img class="${cls} has-img" src="${esc(av)}" alt="${esc(name)}">`;
+  }
+  return `<span class="${cls}">${esc(name[0].toUpperCase())}</span>`;
+}
 function renderAuthBtn(){
   const b=$('#btn-auth');if(!b)return;
   if(USER){
     b.className='user-pill logged';
-    b.innerHTML=`<span class="user-dot"></span>${esc(USER.username)}`;
+    b.title='Lihat & edit profil';
+    const avHtml=USER.avatar
+      ?`<img class="user-pill-av" src="${esc(USER.avatar)}" alt="">`
+      :`<span class="user-dot"></span>`;
+    b.innerHTML=`${avHtml}<span>${esc(USER.username)}</span>`;
   }else{
     b.className='user-pill';
+    b.title='Masuk atau daftar akun';
     b.textContent='Masuk';
   }
 }
@@ -563,6 +650,7 @@ function fmtLastSeen(u){
   return `Terakhir dilihat ${dateStr}, ${timeStr}`;
 }
 function getMsgTickInfo(m,peer){
+  // Centang 2 biru = dibaca, Centang 2 abu = online namun belum dibaca, Centang 1 = offline
   if(m.readAt){
     return {ticks:'✓✓',cls:'read',title:'Dibaca'};
   }
@@ -954,7 +1042,7 @@ function vMessages(){
           const statusTxt=fmtLastSeen(u);
           const unreadCnt=MESSAGES.filter(m=>String(m.fromId)===String(u.id)&&String(m.toId)===String(USER.id)&&!m.readAt).length;
           return `<button class="chat-user${String(u.id)===String(CHAT_WITH)?' on':''}" data-act="chatwith" data-uid="${u.id}">
-            <span class="chat-avatar" style="position:relative">${esc(u.username[0])}<span class="presence-dot${online?' online':''}" title="${esc(statusTxt)}"></span></span>
+            <span class="chat-av-wrap">${renderUserAvatar(u,'chat-avatar')}<span class="presence-dot${online?' online':''}" title="${esc(statusTxt)}"></span></span>
             <span style="min-width:0;flex:1;display:grid;gap:2px;text-align:left">
               <b style="display:flex;align-items:center;justify-content:space-between;gap:6px">
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u.username)}</span>
@@ -972,12 +1060,15 @@ function vMessages(){
         const peerStatus=fmtLastSeen(activePeer);
         return `
         <div class="chat-head">
-          <div style="display:grid;gap:2px">
-            <span>Obrolan dengan <b>${esc(activePeer.username)}</b></span>
-            <small class="presence-sub${peerOnline?' online':''}" style="display:flex;align-items:center;gap:6px">
-              <span class="presence-dot-inline${peerOnline?' online':''}"></span>${esc(peerStatus)}
-            </small>
-          </div>
+          <button type="button" class="chat-peer-btn" data-act="viewprofile" data-uid="${activePeer.id}" title="Lihat profil ${esc(activePeer.username)}">
+            <span class="chat-av-wrap">${renderUserAvatar(activePeer,'chat-avatar')}<span class="presence-dot${peerOnline?' online':''}"></span></span>
+            <span style="display:grid;gap:2px;text-align:left;min-width:0">
+              <span style="display:flex;align-items:center;gap:6px"><b>${esc(activePeer.username)}</b></span>
+              <small class="presence-sub${peerOnline?' online':''}" style="display:flex;align-items:center;gap:6px">
+                <span class="presence-dot-inline${peerOnline?' online':''}"></span>${esc(peerStatus)}${activePeer.bio?` · <span class="peer-bio-inline">${esc(activePeer.bio)}</span>`:''}
+              </small>
+            </span>
+          </button>
           <button class="ghost-btn" style="width:auto;padding:6px 12px;font-size:12px" data-act="upload">${ic('upload','sm')} Unggah & Kirim Lagu</button>
         </div>
         <div class="chat-feed" id="chat-feed">
@@ -1256,17 +1347,116 @@ function modal({title,body,ok,danger,onOk}){
   (root.querySelector('input')||root.querySelector('[type=submit]')).focus();
 }
 
+function compressProfileImage(file){
+  return new Promise((resolve,reject)=>{
+    if(!file||!file.type.startsWith('image/')){reject(new Error('Pilih file gambar (JPG, PNG, atau WebP).'));return}
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error('Gagal membaca file gambar.'));
+    reader.onload=ev=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error('Format gambar tidak valid.'));
+      img.onload=()=>{
+        const size=220;
+        const c=document.createElement('canvas');
+        c.width=size;c.height=size;
+        const ctx=c.getContext('2d');
+        const minSide=Math.min(img.width,img.height);
+        const sx=(img.width-minSide)/2;
+        const sy=(img.height-minSide)/2;
+        ctx.drawImage(img,sx,sy,minSide,minSide,0,0,size,size);
+        resolve(c.toDataURL('image/jpeg',0.82));
+      };
+      img.src=ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function viewPeerProfileModal(uid){
+  const u=USERS.find(x=>String(x.id)===String(uid));
+  if(!u)return;
+  const online=isUserOnline(u);
+  const statusTxt=fmtLastSeen(u);
+  modal({title:'Profil Pengguna',ok:'Tutup',
+    body:`<div class="prof-card">
+      <div class="prof-av-large">${u.avatar?`<img src="${esc(u.avatar)}" alt="${esc(u.username)}">`:`<span>${esc(u.username[0].toUpperCase())}</span>`}</div>
+      <h3 style="margin:6px 0 2px;font-size:18px">${esc(u.username)}</h3>
+      <small class="presence-sub${online?' online':''}" style="display:inline-flex;align-items:center;gap:6px">
+        <span class="presence-dot-inline${online?' online':''}"></span>${esc(statusTxt)}
+      </small>
+      <div class="prof-bio-box">${u.bio?esc(u.bio):'<span style="color:var(--muted);font-style:italic">Pengguna ini belum menulis bio.</span>'}</div>
+    </div>`,
+    onOk:()=>true
+  });
+}
+
 function openAuthModal(){
   if(!SERVER){toast('Jalankan lewat server PHP untuk menggunakan fitur akun.');return}
   if(USER){
-    modal({title:'Akun Pengguna',ok:'Keluar (Logout)',danger:true,
-      body:`<p>Masuk sebagai <b>${esc(USER.username)}</b>. Semua playlist, lagu disukai, pesan, dan unggahan lagu terhubung ke akun ini.</p>`,
-      onOk:async()=>{
+    let draftAvatar=USER.avatar||'';
+    modal({title:'Profil & Akun',ok:'Simpan Profil',
+      body:`<div class="prof-edit-wrap">
+        <div class="prof-av-editor">
+          <div class="prof-av-large" id="prof-av-preview">
+            ${draftAvatar?`<img src="${esc(draftAvatar)}" alt="${esc(USER.username)}">`:`<span>${esc(USER.username[0].toUpperCase())}</span>`}
+          </div>
+          <div class="prof-av-actions">
+            <input type="file" id="prof-av-file" accept="image/*" hidden>
+            <button type="button" class="ghost-btn" style="width:auto;padding:6px 12px;font-size:12px" id="prof-av-pick">${ic('upload','sm')} Ganti Foto Profil</button>
+            <button type="button" class="btn-plain" style="padding:6px 10px;font-size:12px" id="prof-av-clear" ${draftAvatar?'':'hidden'}>Hapus Foto</button>
+          </div>
+        </div>
+        <label>Username
+          <input type="text" value="${esc(USER.username)}" disabled style="opacity:.7;cursor:not-allowed">
+        </label>
+        <label>Bio <small id="prof-bio-count" style="float:right;color:var(--muted)">${(USER.bio||'').length}/160</small>
+          <textarea id="prof-bio" rows="3" maxlength="160" placeholder="Ceritakan tentang dirimu atau selera musikmu…">${esc(USER.bio||'')}</textarea>
+        </label>
+        <div style="border-top:1px solid var(--border,rgba(255,255,255,.1));padding-top:10px;margin-top:4px;display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:12px;color:var(--muted)">Ingin ganti akun?</span>
+          <button type="button" class="btn-danger" style="padding:6px 12px;font-size:12px" id="prof-logout-btn">Keluar (Logout)</button>
+        </div>
+      </div>`,
+      onOk:async r=>{
+        const bio=r.querySelector('#prof-bio').value.trim();
+        try{
+          const res=await api('update_profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bio,avatar:draftAvatar})});
+          if(res&&res.user){
+            USER=res.user;
+            const idx=USERS.findIndex(x=>String(x.id)===String(USER.id));
+            if(idx>=0)USERS[idx]={...USERS[idx],bio:USER.bio,avatar:USER.avatar};
+          }
+          refresh();
+          toast('Profil berhasil diperbarui!');
+        }catch(err){toast(err.message);return false}
+      }});
+    setTimeout(()=>{
+      const pickBtn=$('#prof-av-pick'),fileInp=$('#prof-av-file'),clearBtn=$('#prof-av-clear'),prev=$('#prof-av-preview'),bioInp=$('#prof-bio'),cnt=$('#prof-bio-count'),logoutBtn=$('#prof-logout-btn');
+      if(pickBtn&&fileInp)pickBtn.onclick=()=>fileInp.click();
+      if(fileInp)fileInp.onchange=async e=>{
+        const f=e.target.files&&e.target.files[0];
+        if(!f)return;
+        try{
+          draftAvatar=await compressProfileImage(f);
+          if(prev)prev.innerHTML=`<img src="${esc(draftAvatar)}" alt="">`;
+          if(clearBtn)clearBtn.hidden=false;
+        }catch(err){toast(err.message)}
+        fileInp.value='';
+      };
+      if(clearBtn)clearBtn.onclick=()=>{
+        draftAvatar='';
+        if(prev)prev.innerHTML=`<span>${esc(USER.username[0].toUpperCase())}</span>`;
+        clearBtn.hidden=true;
+      };
+      if(bioInp&&cnt)bioInp.oninput=()=>{cnt.textContent=`${bioInp.value.length}/160`};
+      if(logoutBtn)logoutBtn.onclick=async()=>{
         await api('logout',{method:'POST'});
         stopChatPolling();
         USER=null;MESSAGES=[];
+        $('#modal-root').innerHTML='';
         applyState(readLocal());refresh();toast('Berhasil keluar');
-      }});
+      };
+    },0);
     return;
   }
   let mode='login';
@@ -1377,6 +1567,7 @@ document.addEventListener('click',e=>{
     case 'auth':openAuthModal();break;
     case 'sharesong':e.stopPropagation();openShareSongModal(el.dataset.id);break;
     case 'chatwith':CHAT_WITH=el.dataset.uid;markThreadRead(CHAT_WITH);renderMain(false);break;
+    case 'viewprofile':e.stopPropagation();viewPeerProfileModal(el.dataset.uid);break;
     case 'refreshchat':syncSocial().then(()=>{renderMain(false);toast('Pesan diperbarui')});break;
     case 'playsongid':{const id=el.dataset.id;if(get(id))startTrack(id);else toast('Lagu sudah tidak tersedia');break}
     case 'playgo':{e.stopPropagation();const g=el.dataset.go;
@@ -1523,6 +1714,20 @@ function clockTick(){const d=new Date();const p=n=>String(n).padStart(2,'0');
     .msg-tick.sent{opacity:.65}
     .msg-tick.delivered{opacity:.85}
     .msg-tick.read{color:#38bdf8;opacity:1;text-shadow:0 0 6px rgba(56,189,248,.35)}
+    .user-pill{display:inline-flex;align-items:center;gap:7px}
+    .user-pill-av{width:20px;height:20px;border-radius:50%;object-fit:cover;flex-shrink:0}
+    .chat-av-wrap{position:relative;display:inline-flex;flex-shrink:0}
+    .chat-avatar.has-img{object-fit:cover;background:var(--surface-2,#222)}
+    .chat-peer-btn{display:flex;align-items:center;gap:10px;background:none;border:none;color:inherit;padding:2px 6px 2px 0;cursor:pointer;min-width:0;border-radius:8px}
+    .chat-peer-btn:hover{background:rgba(255,255,255,.05)}
+    .peer-bio-inline{color:var(--muted,#8b93a7);font-weight:400;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .prof-edit-wrap{display:grid;gap:12px}
+    .prof-av-editor{display:flex;align-items:center;gap:14px;padding:8px 0}
+    .prof-av-large{width:76px;height:76px;border-radius:50%;background:var(--accent,#f3b13c);color:#111;font-weight:700;font-size:28px;display:grid;place-items:center;overflow:hidden;flex-shrink:0;border:2px solid rgba(255,255,255,.15)}
+    .prof-av-large img{width:100%;height:100%;object-fit:cover}
+    .prof-av-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .prof-card{display:grid;justify-items:center;text-align:center;gap:4px;padding:8px 0}
+    .prof-bio-box{margin-top:10px;width:100%;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
   `;
   document.head.appendChild(st);
 })();
