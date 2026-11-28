@@ -351,8 +351,64 @@ async function api(action,opts={}){
   }
 
   if(action==='users'){
-    const rows=await sbReq(`${SB_TABLE}?select=id,username&limit=100`);
+    let rows=null;
+    try{
+      rows=await sbReq(`${SB_TABLE}?select=id,username,last_seen,updated_at&limit=100`);
+    }catch(e){
+      rows=await sbReq(`${SB_TABLE}?select=id,username,updated_at&limit=100`);
+    }
     return {ok:true,users:rows||[]};
+  }
+
+  if(action==='heartbeat'){
+    const u=sbLoadUser();
+    if(!u)return {ok:true};
+    const nowIso=new Date().toISOString();
+    try{
+      await sbReq(`${SB_TABLE}?id=eq.${encodeURIComponent(u.id)}`,{
+        method:'PATCH',
+        headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({last_seen:nowIso,updated_at:nowIso})
+      });
+    }catch(e){
+      try{
+        await sbReq(`${SB_TABLE}?id=eq.${encodeURIComponent(u.id)}`,{
+          method:'PATCH',
+          headers:{'Prefer':'return=minimal'},
+          body:JSON.stringify({updated_at:nowIso})
+        });
+      }catch(e2){}
+    }
+    return {ok:true,last_seen:nowIso};
+  }
+
+  if(action==='mark_read'){
+    const u=sbLoadUser();
+    const peerId=String(body.peerId||'').trim();
+    if(!u||!peerId)return {ok:true};
+    const nowIso=new Date().toISOString();
+    try{
+      await sbReq(`gelombang_messages?from_id=eq.${encodeURIComponent(peerId)}&to_id=eq.${encodeURIComponent(u.id)}&read_at=is.null`,{
+        method:'PATCH',
+        headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({read_at:nowIso,delivered_at:nowIso})
+      });
+    }catch(e){}
+    return {ok:true,read_at:nowIso};
+  }
+
+  if(action==='mark_delivered'){
+    const u=sbLoadUser();
+    if(!u)return {ok:true};
+    const nowIso=new Date().toISOString();
+    try{
+      await sbReq(`gelombang_messages?to_id=eq.${encodeURIComponent(u.id)}&delivered_at=is.null`,{
+        method:'PATCH',
+        headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({delivered_at:nowIso})
+      });
+    }catch(e){}
+    return {ok:true};
   }
 
   if(action==='songs')return [];
@@ -371,6 +427,8 @@ async function api(action,opts={}){
       text:m.text||'',
       songId:m.song_id||'',
       songTitle:m.song_title||'',
+      deliveredAt:m.delivered_at||null,
+      readAt:m.read_at||null,
       createdAt:m.created_at,
       ts:Math.floor(new Date(m.created_at).getTime()/1000)
     }));
@@ -387,19 +445,31 @@ async function api(action,opts={}){
     if(!toId)throw new Error('Penerima belum dipilih.');
     if(!text&&!songId)throw new Error('Tulis pesan atau pilih lagu terlebih dahulu.');
     const target=USERS.find(x=>String(x.id)===toId);
-    const created=await sbReq('gelombang_messages',{
-      method:'POST',
-      headers:{'Prefer':'return=representation'},
-      body:JSON.stringify({
-        from_id:String(u.id),
-        from_name:u.username,
-        to_id:toId,
-        to_name:target?target.username:'Pengguna',
-        text,
-        song_id:songId,
-        song_title:songTitle
-      })
-    });
+    const peerOnline=target?isUserOnline(target):false;
+    const nowIso=new Date().toISOString();
+    const basePayload={
+      from_id:String(u.id),
+      from_name:u.username,
+      to_id:toId,
+      to_name:target?target.username:'Pengguna',
+      text,
+      song_id:songId,
+      song_title:songTitle
+    };
+    let created=null;
+    try{
+      created=await sbReq('gelombang_messages',{
+        method:'POST',
+        headers:{'Prefer':'return=representation'},
+        body:JSON.stringify(peerOnline?{...basePayload,delivered_at:nowIso}:basePayload)
+      });
+    }catch(e){
+      created=await sbReq('gelombang_messages',{
+        method:'POST',
+        headers:{'Prefer':'return=representation'},
+        body:JSON.stringify(basePayload)
+      });
+    }
     const m=Array.isArray(created)?created[0]:created;
     return {
       ok:true,
@@ -412,6 +482,8 @@ async function api(action,opts={}){
         text:m.text||'',
         songId:m.song_id||'',
         songTitle:m.song_title||'',
+        deliveredAt:m.delivered_at||(peerOnline?nowIso:null),
+        readAt:m.read_at||null,
         createdAt:m.created_at,
         ts:Math.floor(new Date(m.created_at).getTime()/1000)
       }
@@ -459,19 +531,98 @@ function renderAuthBtn(){
     b.textContent='Masuk';
   }
 }
-let chatPollTimer=null,chatPollBusy=false,chatRtWs=null,chatRtReconnect=null;
+let chatPollTimer=null,chatPollBusy=false,chatRtWs=null,chatRtReconnect=null,presenceTimer=null;
+const ONLINE_WINDOW_MS=25000;
+function getUserLastSeenTs(u){
+  if(!u)return 0;
+  const raw=u.last_seen||u.lastSeen||u.updated_at||u.updatedAt;
+  if(!raw)return 0;
+  const t=new Date(raw).getTime();
+  return Number.isFinite(t)?t:0;
+}
+function isUserOnline(u){
+  if(!u)return false;
+  if(USER&&String(u.id)===String(USER.id))return !document.hidden;
+  const ts=getUserLastSeenTs(u);
+  return ts>0&&(Date.now()-ts)<=ONLINE_WINDOW_MS;
+}
+function fmtLastSeen(u){
+  if(!u)return '';
+  if(isUserOnline(u))return 'Online';
+  const ts=getUserLastSeenTs(u);
+  if(!ts)return 'Offline';
+  const diff=Math.max(1,Math.floor((Date.now()-ts)/1000));
+  if(diff<60)return 'Terakhir dilihat baru saja';
+  const mins=Math.floor(diff/60);
+  if(mins<60)return `Terakhir dilihat ${mins} mnt lalu`;
+  const d=new Date(ts),now=new Date();
+  const timeStr=d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  if(d.toDateString()===now.toDateString())return `Terakhir dilihat hari ini ${timeStr}`;
+  const yest=new Date(now.getTime()-86400000);
+  if(d.toDateString()===yest.toDateString())return `Terakhir dilihat kemarin ${timeStr}`;
+  const dateStr=d.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+  return `Terakhir dilihat ${dateStr}, ${timeStr}`;
+}
+function getMsgTickInfo(m,peer){
+  // Centang 2 biru = dibaca, Centang 2 abu = online namun belum dibaca, Centang 1 = offline
+  if(m.readAt){
+    return {ticks:'✓✓',cls:'read',title:'Dibaca'};
+  }
+  const peerOnline=peer?isUserOnline(peer):false;
+  if(m.deliveredAt||peerOnline){
+    return {ticks:'✓✓',cls:'delivered',title:'Online · Belum dibaca'};
+  }
+  return {ticks:'✓',cls:'sent',title:'Terkirim · Penerima offline'};
+}
 function msgKey(m){
   if(!m)return '';
   return String(m.id||(m.fromId||'')+'|'+(m.toId||'')+'|'+(m.ts||m.createdAt||'')+'|'+(m.text||'')+'|'+(m.songId||''));
 }
+function msgSig(m){
+  return `${msgKey(m)}|${m.deliveredAt||''}|${m.readAt||''}`;
+}
 function mergeMessages(incoming){
   const map=new Map();
   MESSAGES.forEach(m=>{if(m)map.set(msgKey(m),m)});
-  (incoming||[]).forEach(m=>{if(m)map.set(msgKey(m),m)});
+  (incoming||[]).forEach(m=>{
+    if(!m)return;
+    const k=msgKey(m);
+    const prev=map.get(k);
+    if(prev){
+      map.set(k,{
+        ...prev,
+        ...m,
+        deliveredAt:m.deliveredAt||prev.deliveredAt||null,
+        readAt:m.readAt||prev.readAt||null
+      });
+    }else{
+      map.set(k,m);
+    }
+  });
   const merged=[...map.values()].sort((a,b)=>(a.ts||0)-(b.ts||0));
-  const changed=merged.length!==MESSAGES.length||merged.some((m,i)=>msgKey(m)!==msgKey(MESSAGES[i]));
+  const changed=merged.length!==MESSAGES.length||merged.some((m,i)=>msgSig(m)!==msgSig(MESSAGES[i]));
   MESSAGES=merged;
   return changed;
+}
+async function pingPresence(){
+  if(!SERVER||!USER)return;
+  try{
+    const res=await api('heartbeat',{method:'POST'});
+    if(res&&res.last_seen){
+      const me=USERS.find(x=>String(x.id)===String(USER.id));
+      if(me)me.last_seen=res.last_seen;
+    }
+  }catch(e){}
+}
+async function markThreadRead(peerId){
+  if(!SERVER||!USER||!peerId)return;
+  const unread=MESSAGES.filter(m=>String(m.fromId)===String(peerId)&&String(m.toId)===String(USER.id)&&!m.readAt);
+  if(!unread.length)return;
+  const nowIso=new Date().toISOString();
+  unread.forEach(m=>{m.readAt=nowIso;if(!m.deliveredAt)m.deliveredAt=nowIso});
+  try{
+    await api('mark_read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({peerId})});
+  }catch(e){}
 }
 function refreshChatView(forceScroll=false){
   if(view.type!=='messages')return;
@@ -499,6 +650,12 @@ async function syncSocial(){
     try{
       const fresh=(await api('messages')).messages||[];
       MESSAGES=fresh.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
+      if(MESSAGES.some(m=>String(m.toId)===String(USER.id)&&!m.deliveredAt)){
+        api('mark_delivered',{method:'POST'}).catch(()=>{});
+      }
+      if(view.type==='messages'&&CHAT_WITH){
+        await markThreadRead(CHAT_WITH);
+      }
     }catch(e){}
   }else{MESSAGES=[]}
 }
@@ -506,8 +663,31 @@ async function pollMessages(){
   if(!SERVER||!USER||chatPollBusy)return;
   chatPollBusy=true;
   try{
-    const nextMsgs=(await api('messages')).messages||[];
-    if(mergeMessages(nextMsgs)){
+    const prevPresence=USERS.map(u=>`${u.id}:${isUserOnline(u)}:${u.last_seen||u.updated_at||''}`).join('|');
+    const [msgRes,usrRes]=await Promise.all([
+      api('messages').catch(()=>null),
+      api('users').catch(()=>null)
+    ]);
+    let needRefresh=false;
+    if(usrRes&&Array.isArray(usrRes.users)){
+      USERS=usrRes.users;
+      const nextPresence=USERS.map(u=>`${u.id}:${isUserOnline(u)}:${u.last_seen||u.updated_at||''}`).join('|');
+      if(nextPresence!==prevPresence)needRefresh=true;
+    }
+    if(msgRes&&Array.isArray(msgRes.messages)){
+      if(mergeMessages(msgRes.messages))needRefresh=true;
+      if(MESSAGES.some(m=>String(m.toId)===String(USER.id)&&!m.deliveredAt)){
+        api('mark_delivered',{method:'POST'}).catch(()=>{});
+      }
+      if(view.type==='messages'&&CHAT_WITH){
+        const hasUnread=MESSAGES.some(m=>String(m.fromId)===String(CHAT_WITH)&&String(m.toId)===String(USER.id)&&!m.readAt);
+        if(hasUnread){
+          await markThreadRead(CHAT_WITH);
+          needRefresh=true;
+        }
+      }
+    }
+    if(needRefresh){
       refreshChatView(false);
     }
   }catch(e){}finally{
@@ -527,7 +707,7 @@ function connectRealtimeChat(){
       ws.send(JSON.stringify({
         topic:'realtime:public:gelombang_messages',
         event:'phx_join',
-        payload:{config:{broadcast:{ack:false,self:false},presence:{key:''},postgres_changes:[{event:'INSERT',schema:'public',table:'gelombang_messages'}]}},
+        payload:{config:{broadcast:{ack:false,self:false},presence:{key:''},postgres_changes:[{event:'*',schema:'public',table:'gelombang_messages'}]}},
         ref:'1'
       }));
     };
@@ -547,10 +727,18 @@ function connectRealtimeChat(){
           text:rec.text||'',
           songId:rec.song_id||'',
           songTitle:rec.song_title||'',
+          deliveredAt:rec.delivered_at||null,
+          readAt:rec.read_at||null,
           createdAt:rec.created_at,
           ts:Math.floor(new Date(rec.created_at||Date.now()).getTime()/1000)
         };
         if(mergeMessages([parsed])){
+          if(String(rec.to_id)===uid&&!rec.delivered_at){
+            api('mark_delivered',{method:'POST'}).catch(()=>{});
+          }
+          if(view.type==='messages'&&String(rec.from_id)===String(CHAT_WITH)&&String(rec.to_id)===uid&&!rec.read_at){
+            markThreadRead(CHAT_WITH);
+          }
           refreshChatView(false);
         }
       }catch(e){}
@@ -564,13 +752,19 @@ function connectRealtimeChat(){
 }
 function startChatPolling(){
   clearInterval(chatPollTimer);
+  clearInterval(presenceTimer);
   connectRealtimeChat();
+  pingPresence();
+  presenceTimer=setInterval(()=>{
+    if(!document.hidden)pingPresence();
+  },10000);
   chatPollTimer=setInterval(()=>{
     if(!document.hidden)pollMessages();
   },1200);
 }
 function stopChatPolling(){
   clearInterval(chatPollTimer);chatPollTimer=null;
+  clearInterval(presenceTimer);presenceTimer=null;
   clearTimeout(chatRtReconnect);chatRtReconnect=null;
   if(chatRtWs){try{chatRtWs.close()}catch(e){}chatRtWs=null}
 }
@@ -746,10 +940,10 @@ function vMessages(){
   if(!USER){
     return `<div class="empty"><b>Masuk untuk berkirim pesan & berbagi lagu</b><span>Buat akun atau masuk agar bisa mengirim pesan dan membagikan lagu ke pengguna lain.</span><button class="pill-btn" data-act="auth">Masuk / Daftar</button></div>`;
   }
-  const peers=USERS.filter(u=>u.id!==USER.id);
+  const peers=USERS.filter(u=>String(u.id)!==String(USER.id));
   if(!CHAT_WITH&&peers.length)CHAT_WITH=peers[0].id;
-  const activePeer=peers.find(u=>u.id===CHAT_WITH);
-  const thread=MESSAGES.filter(m=>(m.fromId===USER.id&&m.toId===CHAT_WITH)||(m.fromId===CHAT_WITH&&m.toId===USER.id));
+  const activePeer=peers.find(u=>String(u.id)===String(CHAT_WITH));
+  const thread=MESSAGES.filter(m=>(String(m.fromId)===String(USER.id)&&String(m.toId)===String(CHAT_WITH))||(String(m.fromId)===String(CHAT_WITH)&&String(m.toId)===String(USER.id)));
   const shareableSongs=[...LOCAL,...TRACKS];
 
   return `<div class="sec-head"><h1>Pesan & Berbagi Lagu</h1><button class="ghost-btn" style="width:auto" data-act="refreshchat">Muat ulang</button></div>
@@ -757,25 +951,51 @@ function vMessages(){
     <div class="chat-users">
       <div class="chat-users-head"><span>Pengguna (${peers.length})</span></div>
       <div class="chat-user-list">
-        ${peers.length?peers.map(u=>`<button class="chat-user${u.id===CHAT_WITH?' on':''}" data-act="chatwith" data-uid="${u.id}">
-          <span class="chat-avatar">${esc(u.username[0])}</span>
-          <span><b>${esc(u.username)}</b></span>
-        </button>`).join(''):`<p style="padding:12px;color:var(--muted);font-size:12px">Belum ada pengguna lain yang mendaftar.</p>`}
+        ${peers.length?peers.map(u=>{
+          const online=isUserOnline(u);
+          const statusTxt=fmtLastSeen(u);
+          const unreadCnt=MESSAGES.filter(m=>String(m.fromId)===String(u.id)&&String(m.toId)===String(USER.id)&&!m.readAt).length;
+          return `<button class="chat-user${String(u.id)===String(CHAT_WITH)?' on':''}" data-act="chatwith" data-uid="${u.id}">
+            <span class="chat-avatar" style="position:relative">${esc(u.username[0])}<span class="presence-dot${online?' online':''}" title="${esc(statusTxt)}"></span></span>
+            <span style="min-width:0;flex:1;display:grid;gap:2px;text-align:left">
+              <b style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u.username)}</span>
+                ${unreadCnt?`<span class="unread-badge">${unreadCnt}</span>`:''}
+              </b>
+              <small class="presence-sub${online?' online':''}">${esc(statusTxt)}</small>
+            </span>
+          </button>`;
+        }).join(''):`<p style="padding:12px;color:var(--muted);font-size:12px">Belum ada pengguna lain yang mendaftar.</p>`}
       </div>
     </div>
     <div class="chat-box">
-      ${activePeer?`
+      ${activePeer?(()=>{
+        const peerOnline=isUserOnline(activePeer);
+        const peerStatus=fmtLastSeen(activePeer);
+        return `
         <div class="chat-head">
-          <span>Obrolan dengan <b>${esc(activePeer.username)}</b></span>
+          <div style="display:grid;gap:2px">
+            <span>Obrolan dengan <b>${esc(activePeer.username)}</b></span>
+            <small class="presence-sub${peerOnline?' online':''}" style="display:flex;align-items:center;gap:6px">
+              <span class="presence-dot-inline${peerOnline?' online':''}"></span>${esc(peerStatus)}
+            </small>
+          </div>
           <button class="ghost-btn" style="width:auto;padding:6px 12px;font-size:12px" data-act="upload">${ic('upload','sm')} Unggah & Kirim Lagu</button>
         </div>
         <div class="chat-feed" id="chat-feed">
           ${thread.length?thread.map(m=>{
-            const me=m.fromId===USER.id;
+            const me=String(m.fromId)===String(USER.id);
             const song=m.songId?get(m.songId):null;
             const time=m.createdAt?new Date(m.createdAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'';
+            const tick=me?getMsgTickInfo(m,activePeer):null;
             return `<div class="msg-bubble${me?' me':''}">
-              <div class="msg-meta"><b>${me?'Kamu':esc(m.fromName)}</b><span>${time}</span></div>
+              <div class="msg-meta">
+                <b>${me?'Kamu':esc(m.fromName)}</b>
+                <span style="display:inline-flex;align-items:center;gap:4px">
+                  <span>${time}</span>
+                  ${me&&tick?`<span class="msg-tick ${tick.cls}" title="${esc(tick.title)}" aria-label="${esc(tick.title)}">${tick.ticks}</span>`:''}
+                </span>
+              </div>
               ${m.text?`<div>${esc(m.text)}</div>`:''}
               ${m.songId?`<button class="msg-song" data-act="playsongid" data-id="${esc(m.songId)}">
                 ${ic('play','sm')}
@@ -783,7 +1003,8 @@ function vMessages(){
               </button>`:''}
             </div>`;
           }).join(''):`<div class="empty" style="padding:24px"><span>Belum ada pesan dengan ${esc(activePeer.username)}. Mulai sapa atau kirim lagu!</span></div>`}
-        </div>
+        </div>`;
+      })():`<div class="empty"><b>Pilih pengguna</b><span>Pilih pengguna di sebelah kiri untuk mulai berkirim pesan.</span></div>`}
         <form class="chat-form" id="chat-form">
           <div class="chat-attach">
             <span>Lampirkan lagu:</span>
@@ -849,6 +1070,7 @@ function renderMain(reset){
         const tempId='tmp_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
         const targetPeer=USERS.find(x=>String(x.id)===String(CHAT_WITH));
         const songObj=songId?get(songId):null;
+        const peerIsOn=targetPeer?isUserOnline(targetPeer):false;
         const optimisticMsg={
           id:tempId,
           _pending:true,
@@ -859,6 +1081,8 @@ function renderMain(reset){
           text,
           songId:songId||'',
           songTitle:songObj?songObj.title:'',
+          deliveredAt:peerIsOn?new Date().toISOString():null,
+          readAt:null,
           createdAt:new Date().toISOString(),
           ts:nowSec
         };
@@ -1155,7 +1379,7 @@ document.addEventListener('click',e=>{
     case 'back':back();break;
     case 'auth':openAuthModal();break;
     case 'sharesong':e.stopPropagation();openShareSongModal(el.dataset.id);break;
-    case 'chatwith':CHAT_WITH=el.dataset.uid;renderMain(false);break;
+    case 'chatwith':CHAT_WITH=el.dataset.uid;markThreadRead(CHAT_WITH);renderMain(false);break;
     case 'refreshchat':syncSocial().then(()=>{renderMain(false);toast('Pesan diperbarui')});break;
     case 'playsongid':{const id=el.dataset.id;if(get(id))startTrack(id);else toast('Lagu sudah tidak tersedia');break}
     case 'playgo':{e.stopPropagation();const g=el.dataset.go;
@@ -1284,3 +1508,24 @@ function clockTick(){const d=new Date();const p=n=>String(n).padStart(2,'0');
   $('#clock-d').textContent=ds;$('#clock').title=ds;
   const g=document.querySelector('.greet');if(g&&g.textContent!==greet())g.textContent=greet();
   setTimeout(clockTick,1000-d.getMilliseconds()+5)}
+
+/* ============ presence (last seen) & read receipts (centang 1 / 2 / 2 biru) ============ */
+(function injectChatStatusStyles(){
+  if(document.getElementById('gelombang-chat-status-css'))return;
+  const st=document.createElement('style');
+  st.id='gelombang-chat-status-css';
+  st.textContent=`
+    .presence-dot{position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:var(--muted,#8b93a7);border:2px solid var(--bg,#12141a)}
+    .presence-dot.online{background:#22c55e}
+    .presence-dot-inline{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted,#8b93a7)}
+    .presence-dot-inline.online{background:#22c55e}
+    .presence-sub{font-size:11px;color:var(--muted,#8b93a7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .presence-sub.online{color:#22c55e;font-weight:500}
+    .unread-badge{background:var(--accent,#f3b13c);color:#111;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;line-height:1.3}
+    .msg-tick{font-size:11px;font-weight:700;letter-spacing:-1.5px;line-height:1;user-select:none}
+    .msg-tick.sent{opacity:.65}
+    .msg-tick.delivered{opacity:.85}
+    .msg-tick.read{color:#38bdf8;opacity:1;text-shadow:0 0 6px rgba(56,189,248,.35)}
+  `;
+  document.head.appendChild(st);
+})();
