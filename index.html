@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gelombang</title>
+<title>Kiwify</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="manifest" href="manifest.json">
@@ -11,15 +11,19 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Gelombang">
+<meta name="apple-mobile-web-app-title" content="Kiwify">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+  .brand-mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 1px rgba(243,177,60,.35)}
+  .brand-mark img{width:100%;height:100%;object-fit:cover;display:block}
+</style>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div class="app with-panel" id="app">
   <aside class="side" aria-label="Navigasi">
-    <div class="brand"><span class="brand-mark" id="brand-mark"></span>Gelombang</div>
+    <div class="brand"><span class="brand-mark" id="brand-mark"></span>Kiwify</div>
     <nav class="nav" id="nav"></nav>
     <div class="lib-head"><span>Koleksi</span><button class="icon-btn" data-act="newpl" title="Buat playlist" aria-label="Buat playlist" id="btn-newpl"></button></div>
     <div class="lib" id="lib"></div>
@@ -71,6 +75,15 @@
 <script src="js/supabase-cloud.js"></script>
 <script src="js/app.js"></script>
 <script>
+(function(){
+  const mark = document.getElementById('brand-mark');
+  if (mark && !mark.querySelector('img')) {
+    const img = document.createElement('img');
+    img.src = 'icons/logo.png';
+    img.alt = 'Logo Kiwify';
+    mark.appendChild(img);
+  }
+})();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});

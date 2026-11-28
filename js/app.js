@@ -1,4 +1,4 @@
-/* Gelombang — logika aplikasi interaktif + akun pengguna, pesan & berbagi lagu */
+/* Kiwify — logika aplikasi interaktif + akun pengguna, pesan & berbagi lagu */
 /* ============ icons ============ */
 const I={
   home:'<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
@@ -251,13 +251,13 @@ const E={track:null,offset:0,playing:false,bus:null,src:null,timer:null,startTim
 };
 
 /* ============ state, auth & social ============ */
-const KEY='gelombang.v1';
+const KEY='kiwify.v1';
 const S={likes:new Set(),playlists:[],recent:[],volume:.75,muted:false,shuffle:false,repeat:'off',panel:true,vizMode:'bars',eq:[0,0,0,0,0],theme:'auto'};
 const API='api/api.php';
 const SB_URL='https://sunygyjszqfxcwkatqdn.supabase.co';
 const SB_KEY='sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe53w';
 const SB_TABLE='gelombang_users';
-const SB_USER_KEY='gelombang.sb_user.v1';
+const SB_USER_KEY='kiwify.sb_user.v1';
 let SERVER=false,USER=null,USERS=[],MESSAGES=[],CHAT_WITH=null,USE_SB=false;
 
 function sbHeaders(extra={}){
@@ -1008,7 +1008,7 @@ function vCollection(v){
     h=hero({hue:a.hue,img:alCover(a),eyebrow:'Album · '+a.genre,title:a.name,meta:metaLine(ids,`<a data-act="go" data-go="artist:${esc(a.artist)}">${esc(a.artist)}</a> • 2026`)})}
   else if(v.type==='artist'){const a=ARTISTS.find(a=>a.name===v.arg);if(!a)return '';
     h=hero({hue:(a.hue+180)%360,img:arCover(a),circle:true,eyebrow:'Artis',title:a.name,meta:metaLine(ids,a.genre)})}
-  else if(v.type==='genre'){const G=GENRES[v.arg];h=hero({hue:G.hue,img:cover('mix:'+v.arg,G.hue,G.style),eyebrow:'Mix',title:v.arg+' Mix',desc:G.blurb+'.',meta:metaLine(ids,'Gelombang')})}
+  else if(v.type==='genre'){const G=GENRES[v.arg];h=hero({hue:G.hue,img:cover('mix:'+v.arg,G.hue,G.style),eyebrow:'Mix',title:v.arg+' Mix',desc:G.blurb+'.',meta:metaLine(ids,'Kiwify')})}
   else if(v.type==='local'){h=hero({hue:200,img:cover('local-hero',200,1),eyebrow:'Komunitas & Lokal',title:'Unggahan Pengguna',desc:SERVER?'Lagu yang diunggah oleh pengguna terdaftar akan tersimpan di server dan bisa didengarkan maupun dibagikan antar pengguna.':'Mode tanpa server: file hanya ada selama halaman terbuka.',meta:metaLine(ids,'Komunitas')});
     extra=`<button class="ghost-btn" style="width:auto" data-act="upload">${ic('upload','sm')} Unggah Lagu</button>`;
     empty=`<div class="empty"><b>Belum ada unggahan</b><span>${USER?'Unggah file MP3, WAV, OGG, atau M4A untuk dibagikan ke pengguna lain.':'Masuk terlebih dahulu untuk mengunggah dan berbagi lagu ke pengguna lain.'}</span><button class="pill-btn" data-act="${USER?'upload':'auth'}">${USER?'Pilih file':'Masuk sekarang'}</button></div>`}
@@ -1273,7 +1273,7 @@ function renderPlayer(){
   $('#pb-mute').innerHTML=ic(S.muted||S.volume===0?'mute':'vol');
   const v=$('#vol');v.value=Math.round((S.muted?0:S.volume)*100);v.style.setProperty('--p',v.value+'%');
   $('#pb-panel').classList.toggle('on',S.panel);
-  document.title=t&&P.playing?`${t.title} · ${t.artist}`:'Gelombang';
+  document.title=t&&P.playing?`${t.title} · ${t.artist}`:'Kiwify';
 }
 function layout(){$('#app').classList.toggle('with-panel',S.panel)}
 function refresh(){renderAuthBtn();renderPlayer();renderPanel();renderSide();renderMain(false)}
@@ -1460,7 +1460,7 @@ function openAuthModal(){
     return;
   }
   let mode='login';
-  modal({title:'Masuk ke Gelombang',ok:'Masuk',
+  modal({title:'Masuk ke Kiwify',ok:'Masuk',
     body:`<div class="auth-tabs"><button type="button" id="tab-login" class="on">Masuk</button><button type="button" id="tab-reg">Daftar Baru</button></div>
       <label>Username<input id="auth-u" maxlength="24" required placeholder="contoh: budi_99" autocomplete="username"></label>
       <label>Password<input id="auth-p" type="password" minlength="4" required placeholder="Minimal 4 karakter" autocomplete="current-password"></label>`,
@@ -1481,7 +1481,7 @@ function openAuthModal(){
   setTimeout(()=>{
     const tl=$('#tab-login'),tr=$('#tab-reg'),h2=$('#mform h2'),sub=$('#mform [type=submit]');
     if(!tl||!tr)return;
-    tl.onclick=()=>{mode='login';tl.classList.add('on');tr.classList.remove('on');h2.textContent='Masuk ke Gelombang';sub.textContent='Masuk'};
+    tl.onclick=()=>{mode='login';tl.classList.add('on');tr.classList.remove('on');h2.textContent='Masuk ke Kiwify';sub.textContent='Masuk'};
     tr.onclick=()=>{mode='register';tr.classList.add('on');tl.classList.remove('on');h2.textContent='Buat Akun Baru';sub.textContent='Daftar'};
   },0);
 }
@@ -1699,9 +1699,9 @@ function clockTick(){const d=new Date();const p=n=>String(n).padStart(2,'0');
 
 /* ============ presence (last seen) & read receipts (centang 1 / 2 / 2 biru) ============ */
 (function injectChatStatusStyles(){
-  if(document.getElementById('gelombang-chat-status-css'))return;
+  if(document.getElementById('kiwify-chat-status-css'))return;
   const st=document.createElement('style');
-  st.id='gelombang-chat-status-css';
+  st.id='kiwify-chat-status-css';
   st.textContent=`
     .presence-dot{position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:var(--muted,#8b93a7);border:2px solid var(--bg,#12141a)}
     .presence-dot.online{background:#22c55e}

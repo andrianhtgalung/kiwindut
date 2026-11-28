@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gelombang-pwa-v1';
+const CACHE_NAME = 'kiwify-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './css/style.css',
   './js/app.js',
   './js/supabase-cloud.js',
+  './icons/logo.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -32,8 +33,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-
-  // Jangan cache panggilan API PHP atau stream audio eksternal/Supabase
   if (url.pathname.includes('/api/') || url.hostname.includes('supabase')) {
     return;
   }

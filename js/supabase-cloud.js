@@ -2,8 +2,8 @@
   const SUPABASE_URL = "https://sunygyjszqfxcwkatqdn.supabase.co";
   const SUPABASE_KEY = "sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe...";
   const TABLE = "gelombang_users";
-  const SESSION_KEY = "gelombang.sb_user.v1";
-  const CLOUD_STATE_KEY = "gelombang.sb_state.v1";
+  const SESSION_KEY = "kiwify.sb_user.v1";
+  const CLOUD_STATE_KEY = "kiwify.sb_state.v1";
 
   let cloudUser = null;
   let useSupabase = false;

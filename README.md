@@ -1,11 +1,11 @@
-# Gelombang — Pemutar Musik ala Spotify
+# Kiwify — Pemutar Musik ala Spotify
 
 Aplikasi web pemutar musik dengan HTML, CSS, JavaScript, dan PHP (tanpa database, data disimpan di file JSON).
 
 ## Struktur folder
 
 ```
-gelombang/
+kiwify/
 ├── index.html        Halaman utama (struktur tampilan)
 ├── css/style.css     Semua gaya tampilan (tema gelap & terang, responsif HP)
 ├── js/app.js         Logika aplikasi: synthesizer musik, pemutar, playlist, antrean, jam
@@ -17,12 +17,12 @@ gelombang/
 ## Cara menjalankan
 
 ### Opsi 1 — XAMPP (Windows)
-1. Salin folder `gelombang` ke `C:\xampp\htdocs\`.
+1. Salin folder `kiwify` ke `C:\xampp\htdocs\`.
 2. Buka XAMPP Control Panel, klik **Start** pada **Apache**.
-3. Buka browser ke `http://localhost/gelombang/`.
+3. Buka browser ke `http://localhost/kiwify/`.
 
 ### Opsi 2 — Server bawaan PHP
-Dari dalam folder `gelombang`, jalankan:
+Dari dalam folder `kiwify`, jalankan:
 
 ```
 php -S localhost:8000 -d upload_max_filesize=50M -d post_max_size=55M

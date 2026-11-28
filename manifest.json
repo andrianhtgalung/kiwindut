@@ -1,7 +1,7 @@
 {
-  "name": "Gelombang",
-  "short_name": "Gelombang",
-  "description": "Pemutar musik & berbagi lagu Gelombang",
+  "name": "Kiwify",
+  "short_name": "Kiwify",
+  "description": "Pemutar musik & berbagi lagu Kiwify",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

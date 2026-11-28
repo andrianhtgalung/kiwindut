@@ -1,6 +1,6 @@
 <?php
 /**
- * Gelombang — API Sosial & Pemutar Musik (PHP + JSON, tanpa database).
+ * Kiwify — API Sosial & Pemutar Musik (PHP + JSON, tanpa database).
  *
  * Endpoint (api/api.php?action=...):
  *   GET  ping        -> cek server hidup & status sesi pengguna
