@@ -255,7 +255,7 @@ const KEY='gelombang.v1';
 const S={likes:new Set(),playlists:[],recent:[],volume:.75,muted:false,shuffle:false,repeat:'off',panel:true,vizMode:'bars',eq:[0,0,0,0,0],theme:'auto'};
 const API='api/api.php';
 const SB_URL='https://sunygyjszqfxcwkatqdn.supabase.co';
-const SB_KEY='sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe...';
+const SB_KEY='sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe53w';
 const SB_TABLE='gelombang_users';
 const SB_USER_KEY='gelombang.sb_user.v1';
 let SERVER=false,USER=null,USERS=[],MESSAGES=[],CHAT_WITH=null,USE_SB=false;
