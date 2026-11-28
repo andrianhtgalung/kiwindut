@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gelombang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app with-panel" id="app">
+  <aside class="side" aria-label="Navigasi">
+    <div class="brand"><span class="brand-mark" id="brand-mark"></span>Gelombang</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="lib-head"><span>Koleksi</span><button class="icon-btn" data-act="newpl" title="Buat playlist" aria-label="Buat playlist" id="btn-newpl"></button></div>
+    <div class="lib" id="lib"></div>
+    <div class="side-foot"><button class="ghost-btn" data-act="upload" id="btn-upload"></button><small class="srv" id="srv-status">Menghubungkan…</small></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <button class="round" data-act="back" id="btn-back" aria-label="Kembali"></button>
+      <span class="spacer"></span>
+      <div class="clock" id="clock" title="Waktu sekarang"><b class="mono" id="clock-t">--:--:--</b><small id="clock-d"></small></div>
+      <button class="round" data-act="go" data-go="messages" id="btn-msg" aria-label="Pesan & Berbagi Lagu" title="Pesan & Berbagi Lagu"></button>
+      <button class="round" data-act="sleep" id="btn-sleep" aria-label="Timer tidur" title="Timer tidur"></button>
+      <button class="round" data-act="theme" id="btn-theme" aria-label="Ganti tema" title="Ganti tema"></button>
+      <button class="user-pill" data-act="auth" id="btn-auth" title="Akun pengguna">Masuk</button>
+      <button class="round" data-act="togglepanel" id="btn-panel-top" aria-label="Panel sedang diputar" title="Sedang diputar"></button>
+    </div>
+    <div class="scroll" id="scroll"><div class="view" id="view"></div></div>
+  </main>
+
+  <aside class="panel" id="panel" aria-label="Sedang diputar">
+    <div class="panel-head"><span id="panel-title">Sedang diputar</span><button class="icon-btn" data-act="togglepanel" id="btn-panel-close" aria-label="Tutup panel"></button></div>
+    <div class="panel-body" id="panel-body"></div>
+  </aside>
+
+  <footer class="player" id="player">
+    <div class="pb-now">
+      <img id="pb-cv" alt="">
+      <div class="pb-txt" data-act="openpanel"><b id="pb-t">Belum ada lagu</b><a id="pb-a">Pilih lagu untuk mulai</a></div>
+      <button class="icon-btn" id="pb-like" data-act="likecur" aria-label="Sukai lagu"></button>
+    </div>
+    <div class="pb-mid" id="pb-mid"></div>
+    <div class="pb-right">
+      <button class="icon-btn" data-act="togglepanel" id="pb-panel" title="Sedang diputar & antrean" aria-label="Sedang diputar dan antrean"></button>
+      <button class="icon-btn" data-act="mute" id="pb-mute" aria-label="Bisukan"></button>
+      <input type="range" class="vol" id="vol" min="0" max="100" aria-label="Volume">
+    </div>
+  </footer>
+
+  <nav class="tabbar" id="tabbar"></nav>
+</div>
+
+<div class="menu" id="menu" hidden></div>
+<div id="modal-root"></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="drop" id="drop" hidden>Lepaskan file audio untuk ditambahkan</div>
+<input type="file" id="file" accept="audio/*" multiple hidden>
+
+<script src="js/app.js"></script>
+</body>
+</html>

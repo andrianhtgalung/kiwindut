@@ -1,0 +1,51 @@
+{
+    "likes": [
+        "t2",
+        "t6",
+        "t9",
+        "t15"
+    ],
+    "playlists": [
+        {
+            "id": "pfokus",
+            "name": "Fokus Belajar",
+            "desc": "Lo-fi dan ambient untuk ngerjain tugas sampai larut.",
+            "tracks": [
+                "t1",
+                "t2",
+                "t3",
+                "t4",
+                "t11",
+                "t12",
+                "t13"
+            ]
+        },
+        {
+            "id": "pmalam",
+            "name": "Jalan Malam",
+            "desc": "Synthwave dan house buat perjalanan pulang.",
+            "tracks": [
+                "t5",
+                "t6",
+                "t7",
+                "t14",
+                "t15",
+                "t16"
+            ]
+        }
+    ],
+    "recent": [
+        "t16",
+        "t15",
+        "t5",
+        "t14",
+        "t2",
+        "t1"
+    ],
+    "volume": 1,
+    "muted": false,
+    "shuffle": false,
+    "repeat": "off",
+    "panel": true,
+    "savedAt": "2026-11-26T10:25:30+00:00"
+}
