@@ -147,4 +147,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&npOpen){setNP(false);return}
   if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!typing()&&pal.hidden){e.preventDefault();setNP(!npOpen)}
 });
+
+/* Aksen warna dikunci pada palet (apricot × biru hiu); warna lagu hanya memengaruhi cahaya latar */
+window.applyDynamicAccent=function(t){const r=document.documentElement;r.style.removeProperty('--accent');r.style.removeProperty('--accent-text');
+  if(t&&t.hue!=null)r.style.setProperty('--tint',t.hue);else r.style.removeProperty('--tint')};
 })();

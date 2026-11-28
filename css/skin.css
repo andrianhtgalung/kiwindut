@@ -1,0 +1,109 @@
+/* Kiwify — skin "Apricot × Shark Blue" (dimuat paling akhir). Palet terinspirasi mofusand & Sharky. */
+
+/* ===== Token warna: gelap (utama) ===== */
+:root,:root[data-theme="dark"]{
+  --bg:#091015;--surface:rgba(16,25,31,.78);--surface-solid:#111b22;--raise:rgba(27,40,49,.7);--raise-solid:#1a2831;--hover:rgba(42,60,72,.78);
+  --line:rgba(206,226,236,.08);--line-strong:rgba(206,226,236,.17);
+  --fg:#f6f0e6;--muted:#94a8b1;
+  --accent:#f4b46c;--accent-ink:#2a1706;--accent-text:#ffc98d;--accent2:#7db7cb;
+  --grad:linear-gradient(135deg,#fbcf8e,#f0994f);--danger:#ff7f7f;
+  --shadow:0 24px 60px rgba(0,0,0,.55);--shadow-soft:0 14px 40px rgba(0,0,0,.3);--scrim:rgba(4,8,11,.74);
+  --glow:0 0 30px color-mix(in srgb,var(--accent) 28%,transparent);
+}
+/* ===== Token warna: terang (krem hangat) ===== */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f7f0e5;--surface:rgba(255,251,244,.8);--surface-solid:#fffaf1;--raise:rgba(245,235,221,.88);--raise-solid:#f4eadb;--hover:rgba(235,222,204,.95);
+  --line:rgba(70,50,30,.1);--line-strong:rgba(70,50,30,.2);
+  --fg:#2a231b;--muted:#7b6c5c;
+  --accent:#e68a2e;--accent-ink:#2a1706;--accent-text:#a5540b;--accent2:#3f8199;
+  --grad:linear-gradient(135deg,#f6b866,#e8832a);--danger:#c83a2b;
+  --shadow:0 20px 50px rgba(90,60,30,.18);--shadow-soft:0 12px 30px rgba(90,60,30,.12);--scrim:rgba(40,28,16,.4);
+  --glow:0 0 26px color-mix(in srgb,var(--accent) 26%,transparent);
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  color-scheme:light;
+  --bg:#f7f0e5;--surface:rgba(255,251,244,.8);--surface-solid:#fffaf1;--raise:rgba(245,235,221,.88);--raise-solid:#f4eadb;--hover:rgba(235,222,204,.95);
+  --line:rgba(70,50,30,.1);--line-strong:rgba(70,50,30,.2);--fg:#2a231b;--muted:#7b6c5c;
+  --accent:#e68a2e;--accent-ink:#2a1706;--accent-text:#a5540b;--accent2:#3f8199;
+  --grad:linear-gradient(135deg,#f6b866,#e8832a);--danger:#c83a2b;
+  --shadow:0 20px 50px rgba(90,60,30,.18);--shadow-soft:0 12px 30px rgba(90,60,30,.12);--scrim:rgba(40,28,16,.4);
+  --glow:0 0 26px color-mix(in srgb,var(--accent) 26%,transparent);
+}}
+
+/* ===== Latar & aurora ===== */
+body{background:radial-gradient(900px 560px at 10% -12%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 62%),
+  radial-gradient(820px 540px at 104% 0%,color-mix(in srgb,var(--accent2) 17%,transparent),transparent 60%),var(--bg)!important}
+::selection{background:color-mix(in srgb,var(--accent) 38%,transparent)}
+.fx-aurora i:nth-child(1){background-color:var(--accent)}
+.fx-aurora i:nth-child(2){background-color:var(--accent2);opacity:.17}
+.fx-aurora i:nth-child(3){background-color:hsl(var(--tint,26) 62% 58%)}
+:root[data-theme="light"] .fx-aurora i{opacity:.1!important}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .fx-aurora i{opacity:.1!important}}
+
+/* ===== Panel kaca & bentuk ===== */
+.side,.main,.panel,.player{border-radius:26px;border-color:var(--line);box-shadow:var(--shadow-soft),inset 0 1px 0 rgba(255,255,255,.045)}
+.player{border-radius:28px}
+.menu,.modal{border-radius:22px}
+.brand{background:linear-gradient(95deg,var(--fg) 10%,var(--accent) 80%)!important;-webkit-background-clip:text!important;background-clip:text!important}
+.brand-mark{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),0 8px 22px color-mix(in srgb,var(--accent) 30%,transparent)!important}
+
+/* ===== Navigasi ===== */
+.nav button.on,.lib-item.on{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,var(--accent2) 9%,transparent))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent)}
+.nav button.on .ic{color:var(--accent)}
+.lib-head{color:var(--accent2)}
+
+/* ===== Tipografi & judul seksi ===== */
+.greet{background-image:linear-gradient(110deg,var(--fg) 18%,var(--accent) 56%,var(--accent2) 100%)!important}
+.sec-head h2{display:flex;align-items:center;gap:11px}
+.sec-head h2::before{content:"";width:5px;height:22px;border-radius:4px;background:linear-gradient(var(--accent),var(--accent2))}
+.eyebrow{color:var(--accent2)}
+.sec-head small{color:var(--muted)}
+
+/* ===== Tombol utama: gradien apricot ===== */
+.play-fab,.pp,.pill-btn,.user-pill:not(.logged),.eq-presets button.on,.auth-tabs button.on,.pet-tabs button.on,.chat-avatar,.prof-av-large{background:var(--grad)!important;color:var(--accent-ink)!important}
+.play-fab,.pp,.pill-btn,.user-pill:not(.logged){box-shadow:0 10px 26px -6px color-mix(in srgb,var(--accent) 60%,transparent)}
+.ghost-btn:hover,.icon-btn.on,.fx-k:hover{border-color:var(--accent2);color:var(--accent2)}
+.icon-btn.on{background:color-mix(in srgb,var(--accent2) 16%,transparent)}
+.fx-chips button:hover{border-color:var(--accent2);color:var(--accent2)}
+
+/* ===== Slider: biru hiu → apricot ===== */
+input[type=range]{background:linear-gradient(90deg,var(--accent2),var(--accent) var(--p,0%),var(--line-strong) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{background:var(--accent-text);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.pb-seek input[type=range]::-webkit-slider-thumb{opacity:1;width:11px;height:11px}
+.eq i,.fx-bars i{background:linear-gradient(var(--accent),var(--accent2))}
+
+/* ===== Kartu & sampul ===== */
+.card{background:color-mix(in srgb,var(--raise) 62%,transparent)}
+.card:hover,.qt:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line-strong));box-shadow:0 20px 40px -12px rgba(0,0,0,.5),0 0 0 1px color-mix(in srgb,var(--accent) 12%,transparent)}
+.cv img{box-shadow:0 16px 32px -10px rgba(0,0,0,.55)}
+.mini-liked,.liked-cover{background:linear-gradient(135deg,var(--accent),#e8765a 55%,var(--accent2))!important}
+.row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 14%,var(--raise)),var(--raise))}
+.hero{background:radial-gradient(circle at 16% 8%,hsl(var(--h) 52% 52%/.34),transparent 62%),
+  radial-gradient(600px 300px at 100% 0%,color-mix(in srgb,var(--accent2) 18%,transparent),transparent 70%),
+  linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,transparent),transparent 92%)}
+.top-card:hover{border-color:color-mix(in srgb,var(--accent2) 45%,var(--line-strong))}
+.sbox:focus-within{border-color:var(--accent2);box-shadow:0 0 28px color-mix(in srgb,var(--accent2) 28%,transparent)}
+
+/* ===== Pemutar & visualizer ===== */
+.player{background:color-mix(in srgb,var(--surface-solid) 80%,transparent)}
+.player::before{background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);opacity:.65}
+.viz-box{background:linear-gradient(180deg,color-mix(in srgb,var(--accent2) 10%,var(--raise)),var(--raise))}
+.np-cv{box-shadow:0 26px 60px -10px color-mix(in srgb,var(--accent) 30%,rgba(0,0,0,.5))}
+.un .q-badge,.facts span{color:var(--accent-text)}
+
+/* ===== mofusand ===== */
+.pet-xp i{background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.pet-stg{background:color-mix(in srgb,var(--accent2) 20%,transparent);color:var(--accent2)}
+.pet-room{border-color:var(--line-strong);box-shadow:var(--shadow-soft)}
+.pet-acts button,.pet-food button{border-radius:20px}
+
+/* ===== Mobile: tab bar melayang ===== */
+@media (max-width:760px){
+  .tabbar{margin:0 12px calc(8px + env(safe-area-inset-bottom,0px));padding:6px;border-radius:24px;border:1px solid var(--line-strong);
+    background:color-mix(in srgb,var(--surface-solid) 94%,transparent);box-shadow:var(--shadow-soft)}
+  .tabbar button{border-radius:18px;padding:6px 16px}
+  .tabbar button.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent-text)}
+  .player{border-radius:22px}
+}

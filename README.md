@@ -72,3 +72,7 @@ Status mode terlihat di bagian bawah sidebar.
 - Ruangan berganti otomatis dengan transisi: dapur (makan/minum), ruang main (mini-game), kamar mandi (mandi), kamar tidur (tidur).
 - Gerakan: berjalan dengan percepatan halus + goyang langkah, peregangan, menguap, melihat sekitar, perut bunyi saat lapar.
 - Interaksi: ketuk untuk melompat, usap/geser di badannya untuk dielus (mata menutup, hati muncul), menari mengikuti dentuman lagu yang diputar.
+
+## Tampilan
+- `css/skin.css`: palet "Apricot × Shark Blue" (apricot hangat + biru-abu hiu di atas dasar tinta; mode terang berwarna krem). Semua warna dikelola lewat variabel di bagian atas file itu, ganti `--accent` dan `--accent2` untuk mengubah seluruh tema.
+- Warna lagu tidak lagi mengubah aksen aplikasi; hanya memengaruhi cahaya latar.
