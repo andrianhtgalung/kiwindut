@@ -254,13 +254,110 @@ const E={track:null,offset:0,playing:false,bus:null,src:null,timer:null,startTim
 const KEY='gelombang.v1';
 const S={likes:new Set(),playlists:[],recent:[],volume:.75,muted:false,shuffle:false,repeat:'off',panel:true,vizMode:'bars',eq:[0,0,0,0,0],theme:'auto'};
 const API='api/api.php';
-let SERVER=false,USER=null,USERS=[],MESSAGES=[],CHAT_WITH=null;
+const SB_URL='https://sunygyjszqfxcwkatqdn.supabase.co';
+const SB_KEY='sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe...';
+const SB_TABLE='gelombang_users';
+const SB_USER_KEY='gelombang.sb_user.v1';
+let SERVER=false,USER=null,USERS=[],MESSAGES=[],CHAT_WITH=null,USE_SB=false;
+
+function sbHeaders(extra={}){
+  return {'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json',...extra};
+}
+async function sbHash(pw){
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pw));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function sbLoadUser(){
+  try{const u=JSON.parse(localStorage.getItem(SB_USER_KEY)||'null');return u&&u.id&&u.username?u:null}catch(e){return null}
+}
+function sbSaveUser(u){
+  try{if(u)localStorage.setItem(SB_USER_KEY,JSON.stringify(u));else localStorage.removeItem(SB_USER_KEY)}catch(e){}
+}
+async function sbReq(path,opts={}){
+  const r=await fetch(`${SB_URL}/rest/v1/${path}`,{...opts,headers:sbHeaders(opts.headers||{})});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.message||j.error))||('HTTP '+r.status));
+  return j;
+}
 
 async function api(action,opts={}){
-  const r=await fetch(API+'?action='+action,opts);let data=null;
-  try{data=await r.json()}catch(e){throw new Error('Respon server bukan JSON (status '+r.status+')')}
-  if(!r.ok||data&&data.ok===false)throw new Error(data&&data.error||'Server error '+r.status);
-  return data;
+  if(action==='ping'){
+    try{
+      const r=await fetch(API+'?action=ping',{cache:'no-store'});
+      if(r.ok){const d=await r.json();if(d&&d.ok){USE_SB=false;return d}}
+    }catch(e){}
+    USE_SB=true;
+    return {ok:true,cloud:'supabase',user:sbLoadUser()};
+  }
+
+  if(!USE_SB){
+    const r=await fetch(API+'?action='+action,opts);let data=null;
+    try{data=await r.json()}catch(e){throw new Error('Respon server bukan JSON (status '+r.status+')')}
+    if(!r.ok||data&&data.ok===false)throw new Error(data&&data.error||'Server error '+r.status);
+    return data;
+  }
+
+  const body=opts&&opts.body?JSON.parse(opts.body):{};
+
+  if(action==='register'){
+    const username=String(body.username||'').trim();
+    const password=String(body.password||'');
+    if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))throw new Error('Username harus 3–24 karakter (huruf, angka, atau _).');
+    if(password.length<4)throw new Error('Password minimal 4 karakter.');
+    const exists=await sbReq(`${SB_TABLE}?select=id,username&username=ilike.${encodeURIComponent(username)}`);
+    if(Array.isArray(exists)&&exists.length>0)throw new Error('Username sudah digunakan.');
+    const password_hash=await sbHash(password);
+    const created=await sbReq(SB_TABLE,{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({username,password_hash,state:{}})});
+    const row=Array.isArray(created)?created[0]:created;
+    const u={id:row.id,username:row.username};
+    sbSaveUser(u);
+    return {ok:true,user:u};
+  }
+
+  if(action==='login'){
+    const username=String(body.username||'').trim();
+    const password=String(body.password||'');
+    const rows=await sbReq(`${SB_TABLE}?select=id,username,password_hash,state&username=ilike.${encodeURIComponent(username)}`);
+    const ph=await sbHash(password);
+    const match=(rows||[]).find(r=>r.password_hash===ph);
+    if(!match)throw new Error('Username atau password salah.');
+    const u={id:match.id,username:match.username};
+    sbSaveUser(u);
+    return {ok:true,user:u};
+  }
+
+  if(action==='logout'){
+    sbSaveUser(null);
+    return {ok:true};
+  }
+
+  if(action==='state'){
+    const u=sbLoadUser();
+    if(!u)return {ok:true,state:null};
+    const rows=await sbReq(`${SB_TABLE}?select=state&id=eq.${encodeURIComponent(u.id)}`);
+    const st=rows&&rows[0]?rows[0].state:null;
+    return {ok:true,state:st&&Object.keys(st).length>0?st:null};
+  }
+
+  if(action==='save'){
+    const u=sbLoadUser();
+    if(!u)return {ok:true};
+    await sbReq(`${SB_TABLE}?id=eq.${encodeURIComponent(u.id)}`,{
+      method:'PATCH',
+      headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({state:body,updated_at:new Date().toISOString()})
+    });
+    return {ok:true};
+  }
+
+  if(action==='users'){
+    const rows=await sbReq(`${SB_TABLE}?select=id,username&limit=100`);
+    return {ok:true,users:rows||[]};
+  }
+
+  if(action==='songs')return [];
+  if(action==='messages'||action==='send_msg')throw new Error('Fitur pesan & unggah audio server butuh backend terpisah.');
+  return {ok:true};
 }
 function addServerSong(s){
   const t={id:s.id,title:s.title,artist:s.artist||'File lokal',album:'Komunitas',genre:'Lokal',dur:+s.duration||0,
