@@ -1655,7 +1655,7 @@ document.addEventListener('scroll',closeMenu,true);
 addEventListener('resize',()=>{closeMenu()});
 
 /* ============ boot ============ */
-$('#brand-mark').innerHTML=ic('wave');
+$('#brand-mark').innerHTML='<img src="icons/logo.png" alt="Logo Kiwify">';
 $('#btn-newpl').innerHTML=ic('plus');
 $('#btn-upload').innerHTML=ic('upload','sm')+' Unggah lagu sendiri';
 $('#btn-back').innerHTML=ic('back');
