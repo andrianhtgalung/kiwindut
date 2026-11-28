@@ -70,3 +70,7 @@ button,.pet-body{-webkit-tap-highlight-color:transparent;touch-action:manipulati
   .pet-acts{gap:7px}
   .pet-food span{font-size:26px}
 }
+/* rumah */
+.pet-room{height:360px;background:#ffe7cf}
+.pet-room::before{display:none}
+@media (max-width:760px){.pet-room{height:min(360px,50vh)}}
