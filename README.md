@@ -44,7 +44,8 @@ Status mode terlihat di bagian bawah sidebar.
 - Panel "Sedang diputar" dengan visualizer
 - Unggah lagu sendiri (MP3, WAV, OGG, M4A, AAC, FLAC, OPUS, WEBM; maks. 50 MB), bisa drag & drop
 - Jam real time dan tanggal dalam bahasa Indonesia
-- Pintasan keyboard: Spasi, ← →, N, P, L, /
+- Pintasan keyboard: Spasi, ← →, N, P, L, /, **Ctrl/⌘+K** (pencarian cepat), **F** (mode imersif)
+- Lapisan tampilan (`css/polish.css`, `js/fx.js`): aurora yang mengikuti warna lagu, transisi bertahap, spotlight & tilt 3D, banner Pilihan Hari Ini, chip mood, pencarian cepat, mode imersif dengan visualizer melingkar
 
 ## API (`api/api.php?action=...`)
 
