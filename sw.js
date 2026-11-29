@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kiwify-pwa-v27';
+const CACHE_NAME = 'kiwify-pwa-v28';
 const APP_SHELL = [
   './',
   './index.html',
@@ -62,5 +62,24 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const peerId = (event.notification.data && event.notification.data.peerId) || '';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({ type: 'OPEN_CHAT', peerId });
+          return;
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow('./' + (peerId ? '?chat=' + encodeURIComponent(peerId) : ''));
+      }
+    })
   );
 });

@@ -953,6 +953,115 @@ function refreshChatView(forceScroll=false){
   const nl=$('#ck-list');if(nl)nl.scrollTop=listTop;
   if(focId){const fe=$('#'+focId);if(fe){fe.focus();try{fe.setSelectionRange(fe.value.length,fe.value.length)}catch(_){}}}
 }
+const NOTIF_MUTE_KEY='kiwify.notif.mute';
+let NOTIF_KNOWN_IDS=new Set(),NOTIF_BOOTED=false,notifBannerTimer=null;
+
+function isNotifMuted(peerId){
+  try{
+    if(localStorage.getItem(NOTIF_MUTE_KEY)==='1')return true;
+    const mutedList=JSON.parse(localStorage.getItem('kiwify.chat.muted')||'[]');
+    if(peerId&&Array.isArray(mutedList)&&mutedList.includes(String(peerId)))return true;
+  }catch(e){}
+  return false;
+}
+
+function playMsgChime(){
+  try{
+    ensureCtx();
+    const now=AC.currentTime;
+    [[880,0],[1174.66,0.11]].forEach(([freq,delay])=>{
+      const osc=AC.createOscillator(),g=AC.createGain();
+      osc.type='sine';osc.frequency.setValueAtTime(freq,now+delay);
+      g.gain.setValueAtTime(0.0001,now+delay);
+      g.gain.exponentialRampToValueAtTime(0.08,now+delay+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+delay+0.24);
+      osc.connect(g);g.connect(AC.destination);
+      osc.start(now+delay);osc.stop(now+delay+0.26);
+    });
+  }catch(e){}
+}
+
+function formatNotifPreview(m){
+  let txt=String(m.text||'');
+  txt=txt.replace(/^⟦r:[^⟧]+⟧/,'');
+  if(/^⟦s:[^⟧]+⟧/.test(txt))return '🖼 Mengirim stiker';
+  txt=txt.trim();
+  if(txt)return txt;
+  if(m.songId)return '🎵 '+(m.songTitle||'Membagikan lagu');
+  return 'Pesan baru';
+}
+
+function showMsgBanner(m,senderName,bodyText){
+  const old=document.querySelector('.msg-notif-banner');
+  if(old)old.remove();
+  clearTimeout(notifBannerTimer);
+  const peer=USERS.find(u=>String(u.id)===String(m.fromId));
+  const av=peer&&peer.avatar
+    ?`<img class="msg-notif-av" src="${esc(peer.avatar)}" alt="">`
+    :`<span class="msg-notif-av">${esc((senderName||'?').slice(0,1))}</span>`;
+  const el=document.createElement('div');
+  el.className='msg-notif-banner';
+  el.innerHTML=`${av}<div class="msg-notif-body"><b>${esc(senderName)}</b><small>${esc(bodyText)}</small></div><span class="msg-notif-pill">Buka</span>`;
+  el.onclick=()=>{
+    el.remove();
+    CHAT_WITH=String(m.fromId);
+    go('messages');
+  };
+  document.body.appendChild(el);
+  notifBannerTimer=setTimeout(()=>el.remove(),5500);
+}
+
+function notifyIncomingMessages(list){
+  if(!USER||!Array.isArray(list)||!list.length)return;
+  const uid=String(USER.id);
+  const incoming=list.filter(m=>m&&String(m.toId)===uid&&String(m.fromId)!==uid);
+  if(!incoming.length)return;
+  const latest=incoming[incoming.length-1];
+  const fromId=String(latest.fromId);
+  const inSameRoom=view.type==='messages'&&String(CHAT_WITH)===fromId&&!document.hidden;
+  if(inSameRoom||isNotifMuted(fromId))return;
+
+  const peer=USERS.find(u=>String(u.id)===fromId);
+  const senderName=(peer&&peer.username)||latest.fromName||'Pesan baru';
+  const bodyText=formatNotifPreview(latest);
+
+  playMsgChime();
+  if(!document.hidden)showMsgBanner(latest,senderName,bodyText);
+
+  if('Notification' in window&&Notification.permission==='granted'){
+    const opts={
+      body:bodyText,
+      icon:(peer&&peer.avatar)||'icons/icon-192.png',
+      badge:'icons/favicon.png',
+      tag:'kiwify-msg-'+fromId,
+      renotify:true,
+      data:{peerId:fromId}
+    };
+    if('serviceWorker' in navigator&&navigator.serviceWorker.controller){
+      navigator.serviceWorker.ready.then(reg=>reg.showNotification(senderName,opts)).catch(()=>{});
+    }else{
+      try{
+        const n=new Notification(senderName,opts);
+        n.onclick=()=>{window.focus();CHAT_WITH=fromId;go('messages');n.close()};
+      }catch(e){}
+    }
+  }
+}
+
+function updateNotifBtn(){
+  const btn=$('#btn-notif');
+  if(!btn)return;
+  const muted=isNotifMuted('');
+  const granted=('Notification' in window)&&Notification.permission==='granted';
+  const on=granted&&!muted;
+  btn.innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${
+    on
+      ?'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'
+      :'<path d="M6 16V11a6 6 0 0 1 9-5.2M18 11v5l2 2H4M10 21h4M3 3l18 18"/>'
+  }</svg>`;
+  btn.classList.toggle('on',on);
+  btn.title=on?'Notifikasi aktif (ketuk untuk bisukan)':'Aktifkan notifikasi pesan masuk';
+}
 async function syncSocial(){
   if(!SERVER)return;
   try{(await api('songs')).forEach(addServerSong)}catch(e){}
@@ -961,6 +1070,8 @@ async function syncSocial(){
     try{
       const fresh=(await api('messages')).messages||[];
       MESSAGES=fresh.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
+      MESSAGES.forEach(m=>NOTIF_KNOWN_IDS.add(msgKey(m)));
+      NOTIF_BOOTED=true;
       if(MESSAGES.some(m=>String(m.toId)===String(USER.id)&&!m.deliveredAt)){
         api('mark_delivered',{method:'POST'}).catch(()=>{});
       }
@@ -991,6 +1102,9 @@ async function pollMessages(){
       if(presSig()!==prevPresence)needRefresh=true;
     }
     if(msgRes&&Array.isArray(msgRes.messages)){
+      const brandNew=NOTIF_BOOTED?msgRes.messages.filter(m=>m&&!NOTIF_KNOWN_IDS.has(msgKey(m))):[];
+      msgRes.messages.forEach(m=>{if(m)NOTIF_KNOWN_IDS.add(msgKey(m))});
+      if(brandNew.length)notifyIncomingMessages(brandNew);
       if(replaceMessages(msgRes.messages,startedAt))needRefresh=true;
       if(MESSAGES.some(m=>String(m.toId)===String(USER.id)&&!m.deliveredAt)){
         api('mark_delivered',{method:'POST'}).catch(()=>{});
@@ -1046,6 +1160,9 @@ function connectRealtimeChat(){
           createdAt:rec.created_at,
           ts:Math.floor(new Date(rec.created_at||Date.now()).getTime()/1000)
         };
+        const isFreshMsg=NOTIF_BOOTED&&!NOTIF_KNOWN_IDS.has(msgKey(parsed));
+        NOTIF_KNOWN_IDS.add(msgKey(parsed));
+        if(isFreshMsg)notifyIncomingMessages([parsed]);
         if(mergeMessages([parsed])){
           if(String(rec.to_id)===uid&&!rec.delivered_at){
             api('mark_delivered',{method:'POST'}).catch(()=>{});
@@ -1508,6 +1625,9 @@ function ctrlButtons(){return `<div class="pb-btns">
   <button class="icon-btn${S.repeat!=='off'?' on':''}" data-act="repeat" aria-label="Ulangi" title="Ulangi">${ic('repeat')}${S.repeat==='one'?'<span class="rep-one">1</span>':''}</button></div>`}
 function renderPlayer(){
   const t=get(P.cur);
+  const pl=$('#player'),appEl=$('#app');
+  if(pl)pl.hidden=!t;
+  if(appEl)appEl.classList.toggle('no-player',!t);
   $('#pb-mid').innerHTML=ctrlButtons()+`<div class="pb-seek"><span class="mono" data-cur>0:00</span><input type="range" min="0" max="1000" value="0" data-seek aria-label="Posisi lagu"><span class="mono" data-dur>0:00</span></div>`;
   if(t){$('#pb-cv').src=tCover(t);$('#pb-t').textContent=t.title;const a=$('#pb-a');a.textContent=t.artist;
     if(t.local){a.removeAttribute('data-act')}else{a.dataset.act='go';a.dataset.go='artist:'+t.artist}
@@ -1517,6 +1637,7 @@ function renderPlayer(){
   const v=$('#vol');v.value=Math.round((S.muted?0:S.volume)*100);v.style.setProperty('--p',v.value+'%');
   $('#pb-panel').classList.toggle('on',S.panel);
   document.title=t&&P.playing?`${t.title} · ${t.artist}`:'Kiwify';
+  try{if('mediaSession' in navigator)navigator.mediaSession.playbackState=t&&P.playing?'playing':'paused'}catch(e){}
 }
 function layout(){$('#app').classList.toggle('with-panel',S.panel)}
 function refresh(){renderAuthBtn();renderPlayer();renderPanel();renderSide();renderMain(false)}
@@ -1698,7 +1819,7 @@ function openAuthModal(){
         await api('logout',{method:'POST'});
         stopChatPolling();
         if(typeof cleanupCall==='function')cleanupCall(false);
-        USER=null;MESSAGES=[];
+        USER=null;MESSAGES=[];NOTIF_KNOWN_IDS.clear();NOTIF_BOOTED=false;
         $('#modal-root').innerHTML='';
         applyState(readLocal());refresh();toast('Berhasil keluar');
       };
@@ -2046,6 +2167,33 @@ $('#btn-newpl').innerHTML=ic('plus');
 $('#btn-upload').innerHTML=ic('upload','sm')+' Unggah lagu sendiri';
 $('#btn-back').innerHTML=ic('back');
 $('#btn-msg').innerHTML=ic('msg');
+updateNotifBtn();
+const notifBtn=$('#btn-notif');
+if(notifBtn){
+  notifBtn.onclick=async()=>{
+    if(!('Notification' in window)){toast('Browser ini tidak mendukung notifikasi');return}
+    if(Notification.permission==='default'){
+      const perm=await Notification.requestPermission();
+      if(perm==='granted'){localStorage.setItem(NOTIF_MUTE_KEY,'0');toast('Notifikasi pesan diaktifkan')}
+      else{toast('Izin notifikasi ditolak browser')}
+    }else if(Notification.permission==='denied'){
+      toast('Izin notifikasi diblokir. Aktifkan lewat ikon gembok di address bar browser.');
+    }else{
+      const nextMute=!isNotifMuted('');
+      localStorage.setItem(NOTIF_MUTE_KEY,nextMute?'1':'0');
+      toast(nextMute?'Notifikasi pesan dibisukan':'Notifikasi pesan diaktifkan');
+    }
+    updateNotifBtn();
+  };
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message',ev=>{
+    if(ev.data&&ev.data.type==='OPEN_CHAT'&&ev.data.peerId){
+      CHAT_WITH=String(ev.data.peerId);
+      go('messages');
+    }
+  });
+}
 $('#btn-sleep').innerHTML=ic('timer');
 applyTheme();
 $('#btn-panel-top').innerHTML=ic('panel');
@@ -2076,6 +2224,7 @@ clockTick();
   if(P.cur){const t=get(P.cur);
     if(t.local){P.ctx=LOCAL.map(x=>x.id);P.ctxKey='local'}else{P.ctx=TRACKS.filter(x=>x.album===t.album).map(x=>x.id);P.ctxKey='album:'+t.album}
     P.seq=P.ctx.slice();P.pos=P.seq.indexOf(P.cur);E.track=t;applyDynamicAccent(t)}
+  try{const cp=new URLSearchParams(location.search).get('chat');if(cp&&USER){CHAT_WITH=String(cp);view={type:'messages'}}}catch(e){}
   layout();refresh();renderMain(true);requestAnimationFrame(frame);
 })();
 function clockTick(){const d=new Date();const p=n=>String(n).padStart(2,'0');
