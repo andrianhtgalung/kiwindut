@@ -1,0 +1,200 @@
+/* ==========================================================================
+   HIGH-TECH EXECUTIVE THEME — Obsidian Glass, Champagne Gold & Precision Cyan
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  /* Core Surfaces */
+  --bg-obsidian: #07090e;
+  --bg-elevated: rgba(14, 19, 29, 0.72);
+  --bg-card: rgba(18, 24, 37, 0.68);
+  --bg-card-hover: rgba(24, 33, 50, 0.84);
+  --bg-input: rgba(9, 13, 21, 0.82);
+
+  /* Luxury & Tech Accents */
+  --accent-gold: #e2be78;
+  --accent-gold-soft: rgba(226, 190, 120, 0.16);
+  --accent-gold-border: rgba(226, 190, 120, 0.34);
+  --accent-cyan: #5eead4;
+  --accent-cyan-soft: rgba(94, 234, 212, 0.12);
+  --accent-ice: #7dd3fc;
+
+  /* Text Hierarchy */
+  --text-primary: #f3f5f8;
+  --text-secondary: #a4b0c4;
+  --text-muted: #6c788e;
+
+  /* Borders & Depth */
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --shadow-card: 0 18px 40px -18px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  --shadow-glow-gold: 0 0 24px rgba(226, 190, 120, 0.14);
+
+  /* Fonts & Radii */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --radius-xl: 20px;
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+  --ease-precision: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Base Reset & Atmospheric Backdrop */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-obsidian) !important;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(226, 190, 120, 0.09), transparent 38%),
+    radial-gradient(circle at 88% 18%, rgba(94, 234, 212, 0.07), transparent 42%),
+    linear-gradient(180deg, #07090e 0%, #0a0e17 55%, #06080c 100%) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-sans) !important;
+  letter-spacing: -0.01em;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle precision grid overlay */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 25%, black 25%, transparent 80%);
+}
+
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Typography & Telemetry Readouts */
+h1, h2, h3, h4,
+.title, .header-title, .brand, .brand-title {
+  font-family: var(--font-sans) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.025em;
+  color: var(--text-primary) !important;
+}
+
+.mono, .time, .clock, .timer, .badge, .tag, .status, .metric, .price, .amount,
+code, pre, time, [data-time], [data-clock] {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Topbar / Header / Navigation */
+header, nav, .header, .topbar, .navbar, .nav-bar {
+  background: var(--bg-elevated) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--border-hairline) !important;
+  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.8);
+}
+
+/* Glass Cards & Panels */
+.card, .panel, .box, .widget, .tile, .module, .section-card, .glass,
+[class*="card"], [class*="panel"], [class*="widget"] {
+  background: var(--bg-card) !important;
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.25s var(--ease-precision),
+              border-color 0.25s var(--ease-precision),
+              background-color 0.25s var(--ease-precision),
+              box-shadow 0.25s var(--ease-precision);
+}
+
+.card:hover, .panel:hover, .widget:hover, .tile:hover {
+  background: var(--bg-card-hover) !important;
+  border-color: var(--accent-gold-border) !important;
+  box-shadow: var(--shadow-card), var(--shadow-glow-gold);
+  transform: translateY(-2px);
+}
+
+/* Buttons & Interactive Controls */
+button, .btn, [role="button"], input[type="submit"], input[type="button"] {
+  font-family: var(--font-sans) !important;
+  font-weight: 500;
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--border-strong) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--text-primary) !important;
+  transition: all 0.2s var(--ease-precision);
+  cursor: pointer;
+}
+
+button:hover, .btn:hover, [role="button"]:hover {
+  border-color: var(--accent-gold) !important;
+  background: var(--accent-gold-soft) !important;
+  color: var(--accent-gold) !important;
+}
+
+button.primary, .btn-primary, .active, [aria-selected="true"] {
+  background: linear-gradient(135deg, rgba(226, 190, 120, 0.24), rgba(226, 190, 120, 0.08)) !important;
+  border-color: var(--accent-gold) !important;
+  color: var(--accent-gold) !important;
+  box-shadow: 0 0 18px rgba(226, 190, 120, 0.16);
+}
+
+/* Inputs, Selects & Textareas */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background: var(--bg-input) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: var(--radius-md) !important;
+  font-family: var(--font-sans) !important;
+  transition: border-color 0.2s var(--ease-precision), box-shadow 0.2s var(--ease-precision);
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--accent-gold) !important;
+  box-shadow: 0 0 0 3px rgba(226, 190, 120, 0.14) !important;
+}
+
+/* Status Pills & Live Indicators */
+.badge, .chip, .pill, .status-badge, .tag {
+  background: var(--accent-cyan-soft) !important;
+  color: var(--accent-cyan) !important;
+  border: 1px solid rgba(94, 234, 212, 0.25) !important;
+  border-radius: var(--radius-pill) !important;
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #07090e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(226, 190, 120, 0.45);
+}
