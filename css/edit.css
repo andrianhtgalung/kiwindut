@@ -17,3 +17,7 @@
 .topbar .clock{flex:0 1 auto;min-width:0}
 @container (max-width:860px){.topbar .clock small{display:none}}
 @container (max-width:640px){.topbar .fx-k{display:none}}
+
+/* foto kecil pengunggah pada baris lagu (klik = lihat profil) */
+.uploader-tag[data-act="viewprofile"]{cursor:pointer;display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
+.uploader-av{width:16px;height:16px;border-radius:50%;object-fit:cover;flex-shrink:0}

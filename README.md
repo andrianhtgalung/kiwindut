@@ -63,6 +63,12 @@ Status mode terlihat di bagian bawah sidebar.
 - Tanpa server (offline): perubahan hanya tersimpan di browser.
 - File lagu asli tidak diubah. Mengganti nama artis/album berlaku ke semua lagunya; "Pakai foto bawaan" mengembalikan sampul otomatis.
 
+## Profil & foto terlihat semua pengguna
+- **Profil sendiri** (bio + foto): klik nama akun di bilah atas. Pengguna lain bisa melihatnya lewat ikon/nama di Pesan atau dengan mengetuk `@nama` pengunggah pada baris lagu. Daftar profil diperbarui otomatis tiap ±20 detik.
+- **Foto lagu, artis, album**: lihat bagian Edit nama & foto di atas.
+- Mode PHP: profil disimpan di `data/users.json` (aksi `update_profile`, dibaca lewat `users`).
+- Mode Supabase: jalankan `supabase-meta.sql` sekali (membuat `kiwify_meta` dan kolom `bio`, `avatar` pada `gelombang_users`).
+
 ## API (`api/api.php?action=...`)
 
 | Aksi     | Metode | Keterangan                                              |
@@ -71,6 +77,8 @@ Status mode terlihat di bagian bawah sidebar.
 | `state`  | GET    | Ambil playlist, lagu disukai, riwayat, pengaturan       |
 | `save`   | POST   | Simpan state (body JSON; termasuk `theme`)            |
 | `songs`  | GET    | Daftar lagu unggahan                                    |
+| `users`  | GET    | Daftar pengguna + bio & foto profil (semua pengguna)    |
+| `update_profile` | POST | Ubah bio & foto profil sendiri (wajib login)       |
 | `meta`   | GET    | Edit nama/foto lagu, artis, album (semua pengguna)      |
 | `meta_set` | POST | Ubah/hapus satu edit (wajib login)                      |
 | `upload` | POST   | Unggah lagu (multipart: `file`, `title`, `artist`, `duration`) |

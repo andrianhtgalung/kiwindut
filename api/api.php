@@ -7,7 +7,8 @@
  *   POST register    -> daftar akun baru (username, password)
  *   POST login       -> masuk akun (username, password)
  *   POST logout      -> keluar akun
- *   GET  users       -> daftar pengguna terdaftar (untuk kirim pesan / berbagi lagu)
+ *   GET  users       -> daftar pengguna terdaftar + bio & foto profil (terlihat semua pengguna)
+ *   POST update_profile -> ubah bio & foto profil sendiri (wajib login)
  *   GET  state       -> ambil state (likes, playlists, recent, settings) milik pengguna aktif
  *   POST save        -> simpan state milik pengguna aktif
  *   GET  meta        -> edit nama/foto lagu, artis, album (terlihat semua pengguna)
@@ -86,6 +87,18 @@ function iniBytes(string $v): int {
 function currentUser(): ?array {
     return $_SESSION['user'] ?? null;
 }
+function profileFor(array $u): array {
+    global $USERS_FILE;
+    $out = ['id' => $u['id'], 'username' => $u['username'], 'bio' => '', 'avatar' => ''];
+    foreach (readJson($USERS_FILE, []) as $row) {
+        if (($row['id'] ?? '') === $u['id']) {
+            $out['bio'] = (string)($row['bio'] ?? '');
+            $out['avatar'] = (string)($row['avatar'] ?? '');
+            break;
+        }
+    }
+    return $out;
+}
 function requireAuth(): array {
     $u = currentUser();
     if (!$u) fail(401, 'Silakan login terlebih dahulu.');
@@ -105,7 +118,7 @@ switch ($action) {
         respond([
             'ok' => true,
             'php' => PHP_VERSION,
-            'user' => currentUser(),
+            'user' => currentUser() ? profileFor(currentUser()) : null,
             'maxUpload' => min(MAX_UPLOAD_BYTES, iniBytes(ini_get('upload_max_filesize')), iniBytes(ini_get('post_max_size'))),
         ]);
 
@@ -150,7 +163,7 @@ switch ($action) {
             if (strcasecmp($u['username'], $username) === 0 && password_verify($password, $u['passHash'] ?? '')) {
                 $sessionUser = ['id' => $u['id'], 'username' => $u['username']];
                 $_SESSION['user'] = $sessionUser;
-                respond(['ok' => true, 'user' => $sessionUser]);
+                respond(['ok' => true, 'user' => profileFor($sessionUser)]);
             }
         }
         fail(401, 'Username atau password salah.');
@@ -164,8 +177,54 @@ switch ($action) {
 
     case 'users': {
         $users = readJson($USERS_FILE, []);
-        $list = array_map(fn($u) => ['id' => $u['id'], 'username' => $u['username']], $users);
+        $list = array_map(fn($u) => [
+            'id'         => $u['id'],
+            'username'   => $u['username'],
+            'bio'        => (string)($u['bio'] ?? ''),
+            'avatar'     => (string)($u['avatar'] ?? ''),
+            'last_seen'  => $u['lastSeen'] ?? null,
+            'updated_at' => $u['updatedAt'] ?? ($u['createdAt'] ?? null),
+        ], $users);
         respond(['ok' => true, 'users' => $list]);
+    }
+
+    case 'update_profile': {
+        requireMethod('POST');
+        $u = requireAuth();
+        $in = bodyJson();
+        $bio = cleanText($in['bio'] ?? '', 160);
+        $avatar = is_string($in['avatar'] ?? null) ? $in['avatar'] : '';
+        if ($avatar !== '' && (strlen($avatar) > 350000 || !preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $avatar))) {
+            fail(400, 'Foto profil tidak valid atau terlalu besar.');
+        }
+        $users = readJson($USERS_FILE, []);
+        $found = false;
+        foreach ($users as &$row) {
+            if (($row['id'] ?? '') === $u['id']) {
+                $row['bio'] = $bio;
+                $row['avatar'] = $avatar;
+                $row['updatedAt'] = date('c');
+                $found = true;
+                break;
+            }
+        }
+        unset($row);
+        if (!$found) fail(404, 'Pengguna tidak ditemukan.');
+        writeJson($USERS_FILE, $users);
+        respond(['ok' => true, 'user' => profileFor($u)]);
+    }
+
+    case 'heartbeat': {
+        $u = currentUser();
+        if ($u) {
+            $users = readJson($USERS_FILE, []);
+            foreach ($users as &$row) {
+                if (($row['id'] ?? '') === $u['id']) { $row['lastSeen'] = date('c'); break; }
+            }
+            unset($row);
+            writeJson($USERS_FILE, $users);
+        }
+        respond(['ok' => true]);
     }
 
     case 'state': {

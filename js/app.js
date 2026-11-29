@@ -456,10 +456,10 @@ async function api(action,opts={}){
   if(action==='users'){
     let rows=null;
     try{
-      rows=await sbReq(`${SB_TABLE}?select=id,username,bio,avatar,state,last_seen,updated_at&limit=100`);
+      rows=await sbReq(`${SB_TABLE}?select=id,username,bio,avatar,last_seen,updated_at&limit=200`);
     }catch(e){
       try{
-        rows=await sbReq(`${SB_TABLE}?select=id,username,state,last_seen,updated_at&limit=100`);
+        rows=await sbReq(`${SB_TABLE}?select=id,username,state,last_seen,updated_at&limit=200`);
       }catch(e2){
         rows=await sbReq(`${SB_TABLE}?select=id,username,updated_at&limit=100`);
       }
@@ -699,6 +699,10 @@ function save(){
   if(!USER){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){toast('Penyimpanan browser penuh, perubahan foto mungkin tidak tersimpan')}}
   if(SERVER){clearTimeout(saveT);saveT=setTimeout(()=>{
     api('save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).catch(err=>toast('Gagal menyimpan ke server: '+err.message))},400)}
+}
+function uploaderAv(t){
+  const u=USERS.find(x=>String(x.id)===String(t.uploaderId));
+  return u&&u.avatar?`<img class="uploader-av" src="${esc(u.avatar)}" alt="">`:'';
 }
 function renderUserAvatar(u,cls='chat-avatar'){
   const name=(u&&u.username)||'?';
@@ -1082,7 +1086,7 @@ function rows(ids,opts={}){
   ${ids.map((id,i)=>{const t=get(id);const on=P.cur===id;const lk=S.likes.has(id);
     return `<div class="row${on?' on':''}${on&&P.playing?' playing':''}" data-act="playrow" data-list="${k}" data-i="${i}" data-key="${esc(opts.key||'')}">
       <span class="r-n"><span class="num">${i+1}</span><span class="r-play">${ic(on&&P.playing?'pause':'play','sm')}</span><span class="eq"><i></i><i></i><i></i></span></span>
-      <span class="r-t"><img src="${tCover(t)}" alt=""><span class="r-tt"><b>${esc(t.title)}${t.uploader?`<span class="uploader-tag">@${esc(t.uploader)}</span>`:''}</b><a data-act="go" data-go="artist:${esc(t.artist)}">${esc(t.artist)}</a></span></span>
+      <span class="r-t"><img src="${tCover(t)}" alt=""><span class="r-tt"><b>${esc(t.title)}${t.uploader?`<span class="uploader-tag"${t.uploaderId?` data-act="viewprofile" data-uid="${esc(t.uploaderId)}" title="Lihat profil @${esc(t.uploader)}"`:''}>${uploaderAv(t)}@${esc(t.uploader)}</span>`:''}</b><a data-act="go" data-go="artist:${esc(t.artist)}">${esc(t.artist)}</a></span></span>
       <span class="r-al c-album"><a data-act="go" data-go="album:${esc(t.album)}">${esc(t.album)}</a></span>
       <button class="r-like${lk?' liked':''}" data-act="like" data-id="${id}" aria-label="${lk?'Batal sukai':'Sukai'}">${ic('heart','sm')}</button>
       <span class="r-d">${fmt(t.dur)}</span>
@@ -1492,8 +1496,9 @@ function compressProfileImage(file,size=220,quality=0.82){
   });
 }
 
-function viewPeerProfileModal(uid){
-  const u=USERS.find(x=>String(x.id)===String(uid));
+async function viewPeerProfileModal(uid){
+  let u=USERS.find(x=>String(x.id)===String(uid));
+  if(!u){await usersLoad();u=USERS.find(x=>String(x.id)===String(uid))}
   if(!u)return;
   const online=isUserOnline(u);
   const statusTxt=fmtLastSeen(u);
@@ -1652,6 +1657,18 @@ async function metaFetch(){
   if(!r.ok||!d||d.ok===false)throw new Error(d&&d.error||'Server error '+r.status);
   return normEdits(d.meta);
 }
+let usersSig='',metaWarned=false;
+async function usersLoad(live){
+  if(!SERVER)return;
+  try{
+    const list=(await api('users')).users||[];
+    const sig=JSON.stringify(list.map(u=>[u.id,u.username,u.bio,u.avatar]));
+    if(sig===usersSig)return;
+    usersSig=sig;USERS=list;
+    if(USER){const me=list.find(u=>String(u.id)===String(USER.id));if(me&&(me.avatar!==USER.avatar||me.bio!==USER.bio)){USER={...USER,bio:me.bio||'',avatar:me.avatar||''};renderAuthBtn()}}
+    if(live&&!$('#modal-root').innerHTML)refresh();
+  }catch(e){}
+}
 async function metaLoad(live){
   if(!SERVER)return;
   try{
@@ -1659,7 +1676,9 @@ async function metaLoad(live){
     if(sig===metaSig)return;
     metaSig=sig;S.edits=m;rebuildCatalog();
     if(live&&!$('#modal-root').innerHTML)refresh();
-  }catch(e){}
+  }catch(e){
+    if(USE_SB&&!metaWarned){metaWarned=true;console.warn('Tabel '+SB_META+' belum bisa dibaca. Jalankan supabase-meta.sql di Supabase.',e)}
+  }
 }
 async function metaPush(group,key,e){
   const kind=META_KIND[group];
@@ -1925,10 +1944,10 @@ clockTick();
     try{d=(await api('state')).state}catch(e){}
     if(USER)startChatPolling();
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SERVER){metaLoad(true);if(USER)pollMessages()}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SERVER){metaLoad(true);usersLoad(true);if(USER)pollMessages()}});
   if(!d&&!USER)d=readLocal();
   applyState(d);
-  if(SERVER){await metaLoad();setInterval(()=>{if(!document.hidden)metaLoad(true)},20000)}
+  if(SERVER){await metaLoad();usersSig=JSON.stringify(USERS.map(u=>[u.id,u.username,u.bio,u.avatar]));setInterval(()=>{if(!document.hidden){metaLoad(true);usersLoad(true)}},20000)}
   if(SERVER&&!d)save();
   const st=$('#srv-status');st.textContent=SERVER?'● Tersimpan di server PHP':'● Mode offline (tanpa PHP)';st.classList.toggle('on',SERVER);
   P.cur=S.recent.find(get)||null;
