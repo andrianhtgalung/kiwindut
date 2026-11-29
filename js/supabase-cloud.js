@@ -200,6 +200,49 @@
       throw new Error("Fitur pesan & unggah audio server butuh backend terpisah.");
     }
 
+    if (action === "call_signal") {
+      if (!cloudUser) return { ok: true };
+      const toId = String(body.toId || "");
+      const signal = body.signal || null;
+      if (!toId || !signal) return { ok: true };
+      await sbRequest("call_signals", {
+        method: "POST",
+        headers: { "Prefer": "return=minimal" },
+        body: JSON.stringify({
+          from_id: String(cloudUser.id),
+          to_id: toId,
+          signal
+        })
+      });
+      return { ok: true };
+    }
+
+    if (action === "call_poll") {
+      if (!cloudUser) return { ok: true, signals: [] };
+      const me = encodeURIComponent(String(cloudUser.id));
+      const rows = await sbRequest(
+        `call_signals?select=id,from_id,signal&to_id=eq.${me}&order=id.asc&limit=30`
+      );
+      const list = Array.isArray(rows) ? rows : [];
+      if (list.length) {
+        const ids = list.map((r) => r.id).filter((x) => x !== undefined && x !== null);
+        if (ids.length) {
+          await sbRequest(`call_signals?id=in.(${ids.join(",")})`, {
+            method: "DELETE",
+            headers: { "Prefer": "return=minimal" }
+          }).catch(() => {});
+        }
+      }
+      return {
+        ok: true,
+        signals: list.map((r) => ({
+          id: r.id,
+          fromId: r.from_id,
+          ...(r.signal || {})
+        }))
+      };
+    }
+
     return { ok: true };
   };
 

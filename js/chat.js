@@ -297,14 +297,15 @@ async function handleIncomingSignal(sig){
 function startCallPolling(){
   if(CK.call.pollTimer)clearInterval(CK.call.pollTimer);
   CK.call.pollTimer=setInterval(async()=>{
-    if(!USER||typeof SERVER==='undefined'||!SERVER)return;
+    const activeUser=(typeof USER!=='undefined'&&USER)||window.USER||null;
+    if(!activeUser||typeof api!=='function')return;
     try{
       const r=await api('call_poll');
       if(r&&Array.isArray(r.signals)){
         for(const s of r.signals)await handleIncomingSignal(s);
       }
     }catch(e){}
-  },1800);
+  },1200);
 }
 startCallPolling();
 
