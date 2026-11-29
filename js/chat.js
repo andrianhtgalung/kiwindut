@@ -1,4 +1,4 @@
-/* Kiwify Chat — tampilan & fitur ala Telegram + stiker kustom.
+/* Kiwify Chat — tampilan & fitur ala Telegram + stiker kustom + panggilan suara.
    Memakai state global dari app.js (USER, USERS, MESSAGES, CHAT_WITH, api, esc, toast, ...). */
 (function(){
 'use strict';
@@ -29,7 +29,11 @@ const IC={
   refresh:'<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
   palette:'<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2-.5-1.3.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4c0-5-4-9.5-9-9.5z"/><path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01"/>',
   eraser:'<path d="m7 21 11-11-4-4L3 17l3 4z"/><path d="M21 21H7"/>',
-  chat:'<path d="M21 12a8 8 0 0 1-11.7 7L4 20l1.1-4.2A8 8 0 1 1 21 12z"/>'
+  chat:'<path d="M21 12a8 8 0 0 1-11.7 7L4 20l1.1-4.2A8 8 0 1 1 21 12z"/>',
+  phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  phoneOff:'<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/>',
+  mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+  micOff:'<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="22"/>'
 };
 const ico=(n,c='')=>`<svg class="ck-ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 
@@ -49,10 +53,13 @@ const CK={
   hidden:new Set(LS('kiwify.chat.hidden',[])),
   cleared:LS('kiwify.chat.cleared',{}),
   draft:'',
-  seenWith:'',stk:new Map(),mine:[],comm:[],stkTried:new Set(),stkFetching:false,stkLoaded:{mine:false,comm:false}
+  seenWith:'',
+  renderedMsgIds:new Set(),
+  stk:new Map(),mine:[],comm:[],stkTried:new Set(),stkFetching:false,stkLoaded:{mine:false,comm:false},
+  call:{status:'idle',peerId:null,peerName:'',callId:null,muted:false,seconds:0,timer:null,pollTimer:null,pc:null,stream:null,remoteAudio:null,pendingCandidates:[]}
 };
 
-/* ---------- parsing pesan: balasan ⟦r:id⟧ dan stiker ⟦s:id⟧ dikodekan di awal teks ---------- */
+/* ---------- parsing pesan ---------- */
 function parse(m){
   let t=String(m.text||''),reply=null,stk=null,x;
   if((x=t.match(/^⟦r:([^⟧]+)⟧/))){reply=x[1];t=t.slice(x[0].length)}
@@ -100,6 +107,207 @@ function hi(s,q){
 }
 const EMOJI_ONLY=/^(?:\p{Extended_Pictographic}[\ufe0f\u200d\p{Extended_Pictographic}]*\s*){1,4}$/u;
 
+/* ---------- panggilan suara (WebRTC + signaling) ---------- */
+const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+const fmtDur=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+
+function renderCallUi(){
+  let host=document.getElementById('ck-call-root');
+  if(!host){
+    host=document.createElement('div');
+    host.id='ck-call-root';
+    document.body.appendChild(host);
+  }
+  const c=CK.call;
+  if(c.status==='idle'){host.innerHTML='';return}
+  const peer=USERS.find(u=>sameId(u.id,c.peerId))||{username:c.peerName||'Pengguna'};
+  if(c.status==='incoming'){
+    host.innerHTML=`<div class="ck-call-banner">
+      <div class="ck-call-info">${renderUserAvatar(peer,'ck-av')}<span><b>${esc(peer.username)}</b><small>Panggilan suara masuk…</small></span></div>
+      <div class="ck-call-acts">
+        <button type="button" class="ck-cbtn accept" id="ck-call-accept" title="Terima">${ico('phone')}</button>
+        <button type="button" class="ck-cbtn hangup" id="ck-call-reject" title="Tolak">${ico('phoneOff')}</button>
+      </div>
+    </div>`;
+    host.querySelector('#ck-call-accept').onclick=acceptCall;
+    host.querySelector('#ck-call-reject').onclick=()=>endCall('reject');
+    return;
+  }
+  const label=c.status==='calling'?'Memanggil…':c.status==='connecting'?'Menghubungkan…':fmtDur(c.seconds);
+  host.innerHTML=`<div class="ck-call-bar ${c.status}">
+    <div class="ck-call-info">${renderUserAvatar(peer,'ck-av')}<span><b>${esc(peer.username)}</b><small id="ck-call-dur">${label}</small></span></div>
+    <div class="ck-call-acts">
+      <button type="button" class="ck-cbtn${c.muted?' on':''}" id="ck-call-mute" title="${c.muted?'Aktifkan mic':'Bisukan mic'}">${ico(c.muted?'micOff':'mic')}</button>
+      <button type="button" class="ck-cbtn hangup" id="ck-call-hangup" title="Tutup panggilan">${ico('phoneOff')}</button>
+    </div>
+  </div>`;
+  host.querySelector('#ck-call-mute').onclick=toggleCallMute;
+  host.querySelector('#ck-call-hangup').onclick=()=>endCall('hangup');
+}
+
+function startCallTimer(){
+  clearInterval(CK.call.timer);
+  CK.call.seconds=0;
+  CK.call.timer=setInterval(()=>{
+    CK.call.seconds++;
+    const el=document.getElementById('ck-call-dur');
+    if(el&&CK.call.status==='connected')el.textContent=fmtDur(CK.call.seconds);
+  },1000);
+}
+
+async function sendSignal(toId,payload){
+  if(!USER||!toId)return;
+  await api('call_signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId,signal:payload})});
+}
+
+async function ensurePeerConnection(peerId){
+  if(CK.call.pc)return CK.call.pc;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    throw new Error('Browser tidak mendukung akses mikrofon atau belum menggunakan HTTPS.');
+  }
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  CK.call.stream=stream;
+  const pc=new RTCPeerConnection(RTC_CFG);
+  CK.call.pc=pc;
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  pc.ontrack=ev=>{
+    if(!CK.call.remoteAudio){
+      const au=document.createElement('audio');
+      au.autoplay=true;au.playsInline=true;
+      document.body.appendChild(au);
+      CK.call.remoteAudio=au;
+    }
+    CK.call.remoteAudio.srcObject=ev.streams[0];
+  };
+  pc.onicecandidate=ev=>{
+    if(ev.candidate){
+      sendSignal(peerId,{type:'candidate',callId:CK.call.callId,candidate:ev.candidate}).catch(()=>{});
+    }
+  };
+  pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==='connected'){
+      CK.call.status='connected';
+      startCallTimer();
+      renderCallUi();
+    }else if(pc.connectionState==='failed'||pc.connectionState==='disconnected'||pc.connectionState==='closed'){
+      cleanupCall(false);
+    }
+  };
+  return pc;
+}
+
+async function startVoiceCall(peerId){
+  if(!peerId||!USER||sameId(peerId,meId()))return;
+  if(CK.call.status!=='idle'){toast('Sedang ada panggilan aktif');return}
+  const peer=USERS.find(u=>sameId(u.id,peerId));
+  const callId='c_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+  CK.call={...CK.call,status:'calling',peerId,peerName:peer?peer.username:'',callId,muted:false,seconds:0,pendingCandidates:[]};
+  renderCallUi();
+  try{
+    const pc=await ensurePeerConnection(peerId);
+    const offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await sendSignal(peerId,{type:'offer',callId,fromName:USER.username,sdp:offer});
+  }catch(err){
+    cleanupCall(false);
+    toast(err.message||'Gagal memulai panggilan suara');
+  }
+}
+
+async function acceptCall(){
+  const c=CK.call;
+  if(c.status!=='incoming'||!c.peerId||!c.remoteOffer)return;
+  c.status='connecting';
+  renderCallUi();
+  try{
+    const pc=await ensurePeerConnection(c.peerId);
+    await pc.setRemoteDescription(new RTCSessionDescription(c.remoteOffer));
+    for(const cand of c.pendingCandidates){
+      try{await pc.addIceCandidate(new RTCIceCandidate(cand))}catch(e){}
+    }
+    c.pendingCandidates=[];
+    const answer=await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await sendSignal(c.peerId,{type:'answer',callId:c.callId,sdp:answer});
+    c.status='connected';
+    startCallTimer();
+    renderCallUi();
+  }catch(err){
+    cleanupCall(false);
+    toast(err.message||'Gagal menjawab panggilan');
+  }
+}
+
+function toggleCallMute(){
+  if(!CK.call.stream)return;
+  CK.call.muted=!CK.call.muted;
+  CK.call.stream.getAudioTracks().forEach(t=>{t.enabled=!CK.call.muted});
+  renderCallUi();
+}
+
+function cleanupCall(notifyPeer=true){
+  const peerId=CK.call.peerId,callId=CK.call.callId;
+  clearInterval(CK.call.timer);
+  if(CK.call.pc){try{CK.call.pc.close()}catch(e){}}
+  if(CK.call.stream){try{CK.call.stream.getTracks().forEach(t=>t.stop())}catch(e){}}
+  if(CK.call.remoteAudio){try{CK.call.remoteAudio.srcObject=null;CK.call.remoteAudio.remove()}catch(e){}}
+  if(notifyPeer&&peerId){sendSignal(peerId,{type:'hangup',callId}).catch(()=>{})}
+  CK.call={status:'idle',peerId:null,peerName:'',callId:null,muted:false,seconds:0,timer:null,pollTimer:CK.call.pollTimer,pc:null,stream:null,remoteAudio:null,pendingCandidates:[],remoteOffer:null};
+  renderCallUi();
+}
+function endCall(){cleanupCall(true);toast('Panggilan diakhiri')}
+
+async function handleIncomingSignal(sig){
+  if(!sig||!sig.type||!USER)return;
+  const fromId=String(sig.fromId||'');
+  if(sig.type==='offer'){
+    if(CK.call.status!=='idle'){
+      sendSignal(fromId,{type:'hangup',callId:sig.callId}).catch(()=>{});
+      return;
+    }
+    const peer=USERS.find(u=>sameId(u.id,fromId));
+    CK.call={...CK.call,status:'incoming',peerId:fromId,peerName:sig.fromName||(peer?peer.username:'Pengguna'),callId:sig.callId,remoteOffer:sig.sdp,pendingCandidates:[]};
+    renderCallUi();
+  }else if(sig.type==='answer'){
+    if(CK.call.pc&&CK.call.status==='calling'){
+      await CK.call.pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+      for(const cand of CK.call.pendingCandidates){
+        try{await CK.call.pc.addIceCandidate(new RTCIceCandidate(cand))}catch(e){}
+      }
+      CK.call.pendingCandidates=[];
+      CK.call.status='connected';
+      startCallTimer();
+      renderCallUi();
+    }
+  }else if(sig.type==='candidate'){
+    if(!sig.candidate)return;
+    if(CK.call.pc&&CK.call.pc.remoteDescription){
+      try{await CK.call.pc.addIceCandidate(new RTCIceCandidate(sig.candidate))}catch(e){}
+    }else{
+      CK.call.pendingCandidates.push(sig.candidate);
+    }
+  }else if(sig.type==='hangup'){
+    if(sameId(fromId,CK.call.peerId)){
+      cleanupCall(false);
+      toast('Panggilan ditutup');
+    }
+  }
+}
+
+function startCallPolling(){
+  if(CK.call.pollTimer)clearInterval(CK.call.pollTimer);
+  CK.call.pollTimer=setInterval(async()=>{
+    if(!USER||typeof SERVER==='undefined'||!SERVER)return;
+    try{
+      const r=await api('call_poll');
+      if(r&&Array.isArray(r.signals)){
+        for(const s of r.signals)await handleIncomingSignal(s);
+      }
+    }catch(e){}
+  },1800);
+}
+startCallPolling();
+
 /* ---------- stiker: cache & pemuatan ---------- */
 function stkAdd(list){(list||[]).forEach(s=>{if(s&&s.id&&s.image)CK.stk.set(s.id,s)})}
 async function stkFetchIds(ids){
@@ -123,8 +331,19 @@ function stkEnsure(root){
   stkTimer=setTimeout(async()=>{if(await stkFetchIds([...new Set(need)]))redraw()},120);
 }
 
-/* ---------- render ---------- */
-const redraw=(force=false)=>{if(typeof view!=='undefined'&&view.type==='messages')refreshChatView(force)};
+/* ---------- render (dioptimasi agar tidak lag saat membuka chat) ---------- */
+let redrawRaf=0,redrawForce=false;
+function redraw(force=false){
+  if(force)redrawForce=true;
+  if(redrawRaf)return;
+  redrawRaf=requestAnimationFrame(()=>{
+    const f=redrawForce;
+    redrawRaf=0;redrawForce=false;
+    if(typeof view!=='undefined'&&view.type==='messages'&&typeof refreshChatView==='function'){
+      refreshChatView(f);
+    }
+  });
+}
 
 function chatItems(peers){
   const q=CK.ui.q.trim().toLowerCase(),f=CK.ui.filter;
@@ -160,11 +379,12 @@ function menuHtml(){
 function headMenuHtml(peer){
   const muted=CK.muted.has(String(peer.id));
   const it=(a,i,t,c='')=>`<button class="${c}" data-ck="${a}">${ico(i)}<span>${t}</span></button>`;
-  return `<div class="ck-pop ck-hmenu">${it('profile','user','Lihat profil')}${it('searchchat','search','Cari di chat')}${it('mute',muted?'bell':'bellOff',muted?'Aktifkan notifikasi':'Bisukan')}${it('songpick','music','Kirim lagu')}${it('clearchat','eraser','Bersihkan riwayat','danger')}</div>`;
+  return `<div class="ck-pop ck-hmenu">${it('call','phone','Telepon suara')}${it('profile','user','Lihat profil')}${it('searchchat','search','Cari di chat')}${it('mute',muted?'bell':'bellOff',muted?'Aktifkan notifikasi':'Bisukan')}${it('songpick','music','Kirim lagu')}${it('clearchat','eraser','Bersihkan riwayat','danger')}</div>`;
 }
-function bubbleHtml(m,peer,p,q,grp){
+function bubbleHtml(m,peer,p,q,grp,isFresh){
   const me=sameId(m.fromId,meId());
   const tk=me?getMsgTickInfo(m,peer):null;
+  const animCls=isFresh?' anim':'';
   let inner='';
   if(p.reply){
     const rm=MESSAGES.find(x=>sameId(x.id,p.reply));
@@ -173,7 +393,7 @@ function bubbleHtml(m,peer,p,q,grp){
   const time=`<span class="ck-time">${hhmm(m)}${tk?`<span class="ck-tk ${tk.cls}" title="${esc(tk.title)}">${tk.ticks}</span>`:''}${m._pending?'<span class="ck-tk sent">🕓</span>':''}</span>`;
   if(p.stk&&!inner){
     const s=CK.stk.get(p.stk);
-    return `<div class="ck-msg ${me?'me':'them'} stk ${grp}" data-mid="${esc(m.id)}">${s?`<img class="ck-stk" src="${esc(s.image)}" alt="Stiker" draggable="false">`:`<span class="ck-stk ck-ph" data-stk-need="${esc(p.stk)}"></span>`}${time}${menuBtn(m)}${mmHtml(m,p,me)}</div>`;
+    return `<div class="ck-msg ${me?'me':'them'} stk ${grp}${animCls}" data-mid="${esc(m.id)}">${s?`<img class="ck-stk" src="${esc(s.image)}" alt="Stiker" draggable="false" decoding="async">`:`<span class="ck-stk ck-ph" data-stk-need="${esc(p.stk)}"></span>`}${time}${menuBtn(m)}${mmHtml(m,p,me)}</div>`;
   }
   if(p.stk)inner+=s2(p.stk);
   const big=p.text&&!m.songId&&!p.stk&&EMOJI_ONLY.test(p.text);
@@ -182,9 +402,9 @@ function bubbleHtml(m,peer,p,q,grp){
     const song=get(m.songId);
     inner+=`<button class="ck-song" data-act="playsongid" data-id="${esc(m.songId)}"><span class="ck-song-ic">${ico('music')}</span><span><b>${esc(song?song.title:(m.songTitle||'Lagu dibagikan'))}</b><small>${song?esc(song.artist):'Ketuk untuk memutar'}</small></span></button>`;
   }
-  return `<div class="ck-msg ${me?'me':'them'} ${grp}${big?' bigemoji':''}" data-mid="${esc(m.id)}">${inner}${time}${menuBtn(m)}${mmHtml(m,p,me)}</div>`;
+  return `<div class="ck-msg ${me?'me':'them'} ${grp}${big?' bigemoji':''}${animCls}" data-mid="${esc(m.id)}">${inner}${time}${menuBtn(m)}${mmHtml(m,p,me)}</div>`;
 }
-function s2(id){const s=CK.stk.get(id);return s?`<img class="ck-stk inline" src="${esc(s.image)}" alt="Stiker">`:`<span class="ck-stk inline ck-ph" data-stk-need="${esc(id)}"></span>`}
+function s2(id){const s=CK.stk.get(id);return s?`<img class="ck-stk inline" src="${esc(s.image)}" alt="Stiker" decoding="async">`:`<span class="ck-stk inline ck-ph" data-stk-need="${esc(id)}"></span>`}
 const menuBtn=m=>m._pending?'':`<button class="ck-mbtn" data-ck="mm" data-v="${esc(m.id)}" aria-label="Menu pesan">${ico('more')}</button>`;
 function mmHtml(m,p,me){
   if(CK.ui.mm!==String(m.id))return '';
@@ -202,15 +422,18 @@ function panelHtml(){
     const ids=mineTab?CK.mine:CK.comm;
     body=`<div class="ck-stabs"><button class="${mineTab?'on':''}" data-ck="stab" data-v="mine">Stiker saya</button><button class="${!mineTab?'on':''}" data-ck="stab" data-v="comm">Komunitas</button></div>
       <div class="ck-sgrid">${mineTab?`<button type="button" class="ck-snew" data-ck="newsticker" title="Buat stiker">${ico('plus')}<span>Buat</span></button>`:''}
-      ${ids.map(id=>{const s=CK.stk.get(id);return s?`<button type="button" class="ck-sitem" data-ck="sendstk" data-v="${esc(id)}" title="${esc(s.name||'Stiker')}"><img src="${esc(s.image)}" alt="" loading="lazy"></button>`:''}).join('')}</div>
+      ${ids.map(id=>{const s=CK.stk.get(id);return s?`<button type="button" class="ck-sitem" data-ck="sendstk" data-v="${esc(id)}" title="${esc(s.name||'Stiker')}"><img src="${esc(s.image)}" alt="" loading="lazy" decoding="async"></button>`:''}).join('')}</div>
       ${!ids.length?`<p class="ck-hint">${CK.stkLoaded[mineTab?'mine':'comm']?(mineTab?'Belum ada stiker. Ketuk “Buat” untuk membuat stiker dari fotomu.':'Belum ada stiker komunitas.'):'Memuat stiker…'}</p>`:''}`;
   }
   return `<div class="ck-panel">${tabs}<div class="ck-pbody">${body}</div></div>`;
 }
-function mainHtml(peer){
-  if(!peer)return `<div class="ck-blank">${ico('chat')}<b>Pilih chat untuk mulai</b><span>Kirim pesan, lagu, emoji, atau stiker buatanmu sendiri.</span></div>`;
-  const online=isUserOnline(peer),th=threadOf(peer.id),q=CK.ui.find;
+function feedHtml(peer){
+  const th=threadOf(peer.id),q=CK.ui.find;
   const list=q?th.filter(m=>preview(m).toLowerCase().includes(q.toLowerCase())):th;
+  if(!list.length){
+    return `<div class="ck-blank sm">${q?'Tidak ada pesan yang cocok.':`Belum ada pesan dengan ${esc(peer.username)}.<br>Sapa, kirim lagu, atau kirim stiker!`}</div>`;
+  }
+  const firstOpen=!CK.renderedMsgIds.size;
   let html='',lastDay='',prev=null;
   list.forEach((m,i)=>{
     const d=new Date(m.createdAt||(m.ts||0)*1000),day=d.toDateString();
@@ -218,21 +441,27 @@ function mainHtml(peer){
     const next=list[i+1];
     const sameP=prev&&sameId(prev.fromId,m.fromId)&&Math.abs((m.ts||0)-(prev.ts||0))<300;
     const sameN=next&&sameId(next.fromId,m.fromId)&&Math.abs((next.ts||0)-(m.ts||0))<300&&new Date(next.createdAt||(next.ts||0)*1000).toDateString()===day;
-    html+=bubbleHtml(m,peer,parse(m),q,(sameP?'cont':'first')+(sameN?' more':' last'));
+    const mid=String(m.id);
+    const isFresh=!firstOpen&&!CK.renderedMsgIds.has(mid);
+    html+=bubbleHtml(m,peer,parse(m),q,(sameP?'cont':'first')+(sameN?' more':' last'),isFresh);
     prev=m;
   });
-  if(!list.length)html=`<div class="ck-blank sm">${q?'Tidak ada pesan yang cocok.':`Belum ada pesan dengan ${esc(peer.username)}.<br>Sapa, kirim lagu, atau kirim stiker!`}</div>`;
-  const rp=CK.ui.reply;
+  return html;
+}
+function mainHtml(peer){
+  if(!peer)return `<div class="ck-blank">${ico('chat')}<b>Pilih chat untuk mulai</b><span>Kirim pesan, lagu, emoji, atau stiker buatanmu sendiri.</span></div>`;
+  const online=isUserOnline(peer),q=CK.ui.find,rp=CK.ui.reply;
   return `<header class="ck-head">
       <button class="ck-ibtn ck-backbtn" data-ck="back" aria-label="Kembali">${ico('back')}</button>
       <button class="ck-peer" data-ck="profile"><span class="ck-avw">${renderUserAvatar(peer,'ck-av')}<i class="ck-dot${online?' on':''}"></i></span>
         <span><b>${esc(peer.username)}</b><small class="${online?'on':''}">${esc(fmtLastSeen(peer))}</small></span></button>
+      <button class="ck-ibtn ck-callbtn" data-ck="call" aria-label="Telepon suara" title="Telepon suara">${ico('phone')}</button>
       <button class="ck-ibtn" data-ck="searchchat" aria-label="Cari di chat">${ico('search')}</button>
       <button class="ck-ibtn" data-ck="hmenu" aria-label="Menu chat">${ico('more')}</button>
       ${CK.ui.hmenu?headMenuHtml(peer):''}
     </header>
     ${q!==null?`<div class="ck-findbar">${ico('search')}<input id="ck-find" value="${esc(q)}" placeholder="Cari pesan di chat ini" autocomplete="off"><button class="ck-ibtn" data-ck="closefind" aria-label="Tutup">${ico('x')}</button></div>`:''}
-    <div class="chat-feed ck-feed" id="chat-feed">${html}</div>
+    <div class="chat-feed ck-feed" id="chat-feed">${feedHtml(peer)}</div>
     ${panelHtml()}
     ${rp?`<div class="ck-replybar">${ico('reply')}<span><b>Balas ${sameId(rp.fromId,meId())?'dirimu':esc(rp.fromName||peer.username)}</b><small>${esc(preview(rp)).slice(0,80)}</small></span><button class="ck-ibtn" data-ck="cancelreply" aria-label="Batal">${ico('x')}</button></div>`:''}
     <form class="ck-form" id="ck-form" autocomplete="off">
@@ -246,7 +475,10 @@ function render(){
   if(!SERVER)return `<div class="empty"><b>Server tidak aktif</b><span>Fitur login, pesan, dan unggah lagu antar pengguna membutuhkan server.</span></div>`;
   if(!USER)return `<div class="empty"><b>Masuk untuk berkirim pesan &amp; berbagi lagu</b><span>Buat akun atau masuk agar bisa mengirim pesan, lagu, dan stiker ke pengguna lain.</span><button class="pill-btn" data-act="auth">Masuk / Daftar</button></div>`;
   const peers=USERS.filter(u=>!sameId(u.id,USER.id));
-  if(CHAT_WITH&&!CK.ui.open&&CK.seenWith!==String(CHAT_WITH))CK.ui.open=true; // dibuka dari fitur lain (mis. bagikan lagu)
+  if(CHAT_WITH&&!CK.ui.open&&CK.seenWith!==String(CHAT_WITH)){
+    CK.ui.open=true;
+    CK.renderedMsgIds.clear();
+  }
   CK.seenWith=String(CHAT_WITH||'');
   const peer=CK.ui.open?peers.find(u=>sameId(u.id,CHAT_WITH)):null;
   const unreadAll=peers.reduce((n,u)=>n+threadOf(u.id).filter(m=>sameId(m.fromId,u.id)&&!m.readAt).length,0);
@@ -263,7 +495,13 @@ function render(){
   </div>`;
 }
 
-/* ---------- kirim pesan ---------- */
+/* ---------- kirim pesan (pastikan textbox kosong setelah kirim) ---------- */
+function clearChatInput(){
+  CK.draft='';
+  const inp=$('#chat-input');
+  if(inp){inp.value=''}
+}
+
 async function send({text='',songId='',stk='',toId=null,keepReply=false}={}){
   const peerId=toId||CHAT_WITH;if(!peerId||!USER)return;
   text=String(text).trim().slice(0,400);
@@ -272,22 +510,29 @@ async function send({text='',songId='',stk='',toId=null,keepReply=false}={}){
   if(stk)body+=`⟦s:${stk}⟧`;
   body+=text;
   if(!body.trim()&&!songId)return;
+
+  if(!toId){
+    clearChatInput();
+    CK.ui.reply=null;
+    CK.ui.mm=null;
+  }
+
   const tempId='tmp_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
   const peer=USERS.find(x=>sameId(x.id,peerId)),songObj=songId?get(songId):null;
   const now=Date.now();
   const opt={id:tempId,_pending:true,fromId:USER.id,fromName:USER.username,toId:peerId,toName:peer?peer.username:'',text:body,songId:songId||'',songTitle:songObj?songObj.title:'',
     deliveredAt:peer&&isUserOnline(peer)?new Date().toISOString():null,readAt:null,createdAt:new Date(now).toISOString(),ts:Math.floor(now/1000)};
   MESSAGES.push(opt);
-  if(!toId){CK.draft='';CK.ui.reply=null;CK.ui.mm=null}
   redraw(true);
   try{
     const res=await api('send_msg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId:peerId,text:body,songId,songTitle:opt.songTitle})});
     MESSAGES=MESSAGES.filter(m=>m.id!==tempId);
     if(res&&res.message)mergeMessages([res.message]);
+    if(!toId)clearChatInput();
     redraw(true);
   }catch(err){
     MESSAGES=MESSAGES.filter(m=>m.id!==tempId);
-    if(!toId&&text)CK.draft=text;
+    if(!toId&&text){CK.draft=text;const inp=$('#chat-input');if(inp)inp.value=text}
     redraw(false);toast(err.message||'Gagal mengirim pesan');
   }
 }
@@ -420,11 +665,16 @@ function stickerMaker(onDone){
 function msgById(id){return MESSAGES.find(m=>sameId(m.id,id))}
 function closePops(){const had=CK.ui.menu||CK.ui.hmenu||CK.ui.mm;CK.ui.menu=CK.ui.hmenu=false;CK.ui.mm=null;return had}
 const ACT={
+  call(){closePops();if(CHAT_WITH)startVoiceCall(CHAT_WITH)},
   menu(){const v=!CK.ui.menu;closePops();CK.ui.menu=v;redraw()},
   hmenu(){const v=!CK.ui.hmenu;closePops();CK.ui.hmenu=v;redraw()},
   filter(v){CK.ui.filter=v;redraw()},
-  open(v){CHAT_WITH=v;CK.ui.open=true;CK.ui.reply=null;CK.ui.find=null;CK.ui.panel=null;CK.draft='';closePops();markThreadRead(v);redraw(true)},
-  back(){CK.ui.open=false;CK.ui.find=null;CK.ui.panel=null;redraw()},
+  open(v){
+    if(!sameId(CHAT_WITH,v))CK.renderedMsgIds.clear();
+    CHAT_WITH=v;CK.ui.open=true;CK.ui.reply=null;CK.ui.find=null;CK.ui.panel=null;CK.draft='';
+    closePops();markThreadRead(v);redraw(true);
+  },
+  back(){CK.ui.open=false;CK.ui.find=null;CK.ui.panel=null;CK.renderedMsgIds.clear();redraw()},
   profile(){closePops();if(CHAT_WITH)viewPeerProfileModal(CHAT_WITH);redraw()},
   myprofile(){closePops();redraw();openAuthModal()},
   contacts(){closePops();redraw();contactsModal('Kontak',id=>ACT.open(id))},
@@ -433,7 +683,7 @@ const ACT={
   upload(){closePops();redraw();const f=$('#file');if(f)f.click()},
   readall(){closePops();USERS.filter(u=>!sameId(u.id,USER.id)).forEach(u=>markThreadRead(u.id));redraw();toast('Semua pesan ditandai dibaca')},
   reload(){closePops();syncSocial().then(()=>{redraw();toast('Chat diperbarui')})},
-  searchchat(){closePops();CK.ui.find=CK.ui.find===null?'':null;redraw();const f=$('#ck-find');if(f)f.focus()},
+  searchchat(){closePops();CK.ui.find=CK.ui.find===null?'':null;redraw();setTimeout(()=>{const f=$('#ck-find');if(f)f.focus()},0)},
   closefind(){CK.ui.find=null;redraw()},
   mute(){closePops();const k=String(CHAT_WITH);CK.muted.has(k)?CK.muted.delete(k):CK.muted.add(k);LSset('kiwify.chat.muted',[...CK.muted]);redraw();toast(CK.muted.has(k)?'Chat dibisukan':'Notifikasi diaktifkan')},
   songpick(){closePops();CK.ui.panel=null;redraw();songModal()},
@@ -441,7 +691,7 @@ const ACT={
     closePops();redraw();
     const peer=USERS.find(u=>sameId(u.id,CHAT_WITH));if(!peer)return;
     modal({title:'Bersihkan riwayat?',body:`<p style="color:var(--muted);font-size:14px">Pesan dengan ${esc(peer.username)} disembunyikan dari tampilanmu. Penerima tetap melihat pesannya.</p>`,ok:'Bersihkan',danger:true,
-      onOk:()=>{CK.cleared[CHAT_WITH]=Math.floor(Date.now()/1000);LSset('kiwify.chat.cleared',CK.cleared);redraw()}});
+      onOk:()=>{CK.cleared[CHAT_WITH]=Math.floor(Date.now()/1000);LSset('kiwify.chat.cleared',CK.cleared);CK.renderedMsgIds.clear();redraw()}});
   },
   panel(){closePops();CK.ui.panel=CK.ui.panel?null:CK.ui.ptab;if(CK.ui.panel&&CK.ui.ptab==='stk')loadStk();redraw()},
   ptab(v){CK.ui.ptab=v;CK.ui.panel=v;if(v==='stk')loadStk();redraw()},
@@ -450,12 +700,12 @@ const ACT={
     const i=$('#chat-input');if(!i)return;
     const a=i.selectionStart??i.value.length,b=i.selectionEnd??a;
     i.value=i.value.slice(0,a)+v+i.value.slice(b);CK.draft=i.value;
-    const p=a+v.length;i.setSelectionRange(p,p);
+    const p=a+v.length;i.setSelectionRange(p,p);i.focus();
   },
   sendstk(v){CK.ui.panel=null;send({stk:v})},
   newsticker(){stickerMaker()},
   mm(v){const same=CK.ui.mm===String(v);closePops();CK.ui.mm=same?null:String(v);redraw()},
-  reply(v){const m=msgById(v);closePops();if(m)CK.ui.reply=m;redraw();const i=$('#chat-input');if(i)i.focus()},
+  reply(v){const m=msgById(v);closePops();if(m)CK.ui.reply=m;redraw();setTimeout(()=>{const i=$('#chat-input');if(i)i.focus()},0)},
   cancelreply(){CK.ui.reply=null;redraw()},
   copy(v){const m=msgById(v);closePops();if(m){const t=parse(m).text;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Teks disalin'),()=>toast('Gagal menyalin'))}redraw()},
   forward(v){
@@ -468,7 +718,7 @@ const ACT={
     modal({title:'Hapus untuk semua?',body:'<p style="color:var(--muted);font-size:14px">Pesan ini akan dihapus dari chat kedua pihak.</p>',ok:'Hapus',danger:true,
       onOk:async()=>{try{await api('delete_msg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:v})});MESSAGES=MESSAGES.filter(x=>!sameId(x.id,v));redraw()}catch(e){toast(e.message||'Gagal menghapus pesan');return false}}});
   },
-  jump(v){const el=document.querySelector(`.ck-msg[data-mid="${CSS.escape(String(v))}"]`);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200)}}
+  jump(v){const el=document.querySelector(`.ck-msg[data-mid="${CSS.escape(String(v))}"]`);if(el){el.scrollIntoView({block:'center',behavior:'auto'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200)}}
 };
 async function loadStk(){
   const scope=CK.ui.stab==='mine'?'mine':'community';
@@ -491,12 +741,20 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='chat-input')CK.draft=t.value;
   else if(t.id==='ck-q'){CK.ui.q=t.value;const l=$('#ck-list');if(l)l.innerHTML=listHtml(USERS.filter(u=>!sameId(u.id,USER.id)))}
-  else if(t.id==='ck-find'){CK.ui.find=t.value;const pos=t.selectionStart;redraw();const f=$('#ck-find');if(f){f.focus();f.setSelectionRange(pos,pos)}}
+  else if(t.id==='ck-find'){
+    CK.ui.find=t.value;
+    const feed=$('#chat-feed'),peer=USERS.find(u=>sameId(u.id,CHAT_WITH));
+    if(feed&&peer)feed.innerHTML=feedHtml(peer);
+  }
 });
 document.addEventListener('submit',e=>{
   if(e.target.id!=='ck-form')return;
   e.preventDefault();
-  const i=$('#chat-input');send({text:i?i.value:CK.draft});
+  const i=$('#chat-input');
+  const val=i?i.value:CK.draft;
+  if(i)i.value='';
+  CK.draft='';
+  send({text:val});
 });
 document.addEventListener('keydown',e=>{
   if(typeof view==='undefined'||view.type!=='messages')return;
@@ -506,6 +764,18 @@ document.addEventListener('keydown',e=>{
 window.KiwiChat={
   render,
   bind(root){
+    const inp=root.querySelector('#chat-input');
+    if(inp&&inp.value!==CK.draft)inp.value=CK.draft;
+    const feed=root.querySelector('#chat-feed');
+    if(feed){
+      const wasEmpty=!CK.renderedMsgIds.size;
+      feed.querySelectorAll('.ck-msg[data-mid]').forEach(el=>CK.renderedMsgIds.add(String(el.dataset.mid)));
+      if(wasEmpty){
+        feed.style.scrollBehavior='auto';
+        feed.scrollTop=feed.scrollHeight;
+        feed.style.scrollBehavior='';
+      }
+    }
     stkEnsure(root);
     if(CK.ui.panel&&CK.ui.ptab==='stk'&&!CK.stkLoaded[CK.ui.stab==='mine'?'mine':'comm'])loadStk();
   }

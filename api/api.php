@@ -3,23 +3,25 @@
  * Kiwify — API Sosial & Pemutar Musik (PHP + JSON, tanpa database).
  *
  * Endpoint (api/api.php?action=...):
- *   GET  ping        -> cek server hidup & status sesi pengguna
- *   POST register    -> daftar akun baru (username, password)
- *   POST login       -> masuk akun (username, password)
- *   POST logout      -> keluar akun
- *   GET  users       -> daftar pengguna terdaftar + bio & foto profil (terlihat semua pengguna)
+ *   GET  ping           -> cek server hidup & status sesi pengguna
+ *   POST register       -> daftar akun baru (username, password)
+ *   POST login          -> masuk akun (username, password)
+ *   POST logout         -> keluar akun
+ *   GET  users          -> daftar pengguna terdaftar + bio & foto profil (terlihat semua pengguna)
  *   POST update_profile -> ubah bio & foto profil sendiri (wajib login)
- *   GET  state       -> ambil state (likes, playlists, recent, settings) milik pengguna aktif
- *   POST save        -> simpan state milik pengguna aktif
- *   GET  meta        -> edit nama/foto lagu, artis, album (terlihat semua pengguna)
- *   POST meta_set    -> ubah/hapus satu edit (kind: song|artist|album, key, n, i) — wajib login
- *   GET  songs       -> daftar lagu unggahan (publik & dibagikan)
- *   POST upload      -> unggah lagu (multipart: file, title, artist, duration, visibility)
- *   POST delete      -> hapus lagu unggahan milik sendiri
- *   GET  messages    -> ambil kotak masuk / percakapan pengguna aktif
+ *   GET  state          -> ambil state (likes, playlists, recent, settings) milik pengguna aktif
+ *   POST save           -> simpan state milik pengguna aktif
+ *   GET  meta           -> edit nama/foto lagu, artis, album (terlihat semua pengguna)
+ *   POST meta_set       -> ubah/hapus satu edit (kind: song|artist|album, key, n, i) — wajib login
+ *   GET  songs          -> daftar lagu unggahan (publik & dibagikan)
+ *   POST upload         -> unggah lagu (multipart: file, title, artist, duration, visibility)
+ *   POST delete         -> hapus lagu unggahan milik sendiri
+ *   GET  messages       -> ambil kotak masuk / percakapan pengguna aktif
  *   GET/POST stickers, POST sticker_add / sticker_delete -> stiker kustom buatan pengguna
- *   POST delete_msg  -> hapus pesan milik sendiri untuk semua pihak
- *   POST send_msg    -> kirim pesan teks dan/atau bagikan lagu ke pengguna lain
+ *   POST delete_msg     -> hapus pesan milik sendiri untuk semua pihak
+ *   POST send_msg       -> kirim pesan teks dan/atau bagikan lagu ke pengguna lain
+ *   POST call_signal    -> kirim sinyal WebRTC panggilan suara (offer/answer/candidate/hangup)
+ *   GET  call_poll      -> ambil sinyal panggilan suara masuk untuk pengguna aktif
  */
 
 session_start();
@@ -30,16 +32,17 @@ const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_STATE_BYTES  = 512 * 1024;
 const ALLOWED_EXT      = ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'webm'];
 
-$ROOT       = dirname(__DIR__);
-$DATA_DIR   = $ROOT . '/data';
-$USERS_DIR  = $DATA_DIR . '/users';
-$MUSIC_DIR  = $ROOT . '/music';
-$USERS_FILE = $DATA_DIR . '/users.json';
-$SONGS_FILE = $DATA_DIR . '/songs.json';
-$MSGS_FILE  = $DATA_DIR . '/messages.json';
-$GUEST_STATE= $DATA_DIR . '/state.json';
+$ROOT          = dirname(__DIR__);
+$DATA_DIR      = $ROOT . '/data';
+$USERS_DIR     = $DATA_DIR . '/users';
+$MUSIC_DIR     = $ROOT . '/music';
+$USERS_FILE    = $DATA_DIR . '/users.json';
+$SONGS_FILE    = $DATA_DIR . '/songs.json';
+$MSGS_FILE     = $DATA_DIR . '/messages.json';
+$CALLS_FILE    = $DATA_DIR . '/calls.json';
+$GUEST_STATE   = $DATA_DIR . '/state.json';
 $STICKERS_FILE = $DATA_DIR . '/stickers.json';
-$META_FILE  = $DATA_DIR . '/meta.json'; // edit nama/foto lagu, artis, album (dibagi ke semua pengguna)
+$META_FILE     = $DATA_DIR . '/meta.json'; // edit nama/foto lagu, artis, album (dibagi ke semua pengguna)
 
 foreach ([$DATA_DIR, $USERS_DIR, $MUSIC_DIR] as $dir) {
     if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
@@ -532,6 +535,49 @@ switch ($action) {
         $msgs[] = $msg;
         writeJson($MSGS_FILE, $msgs);
         respond(['ok' => true, 'message' => $msg], 201);
+    }
+
+    case 'call_signal': {
+        requireMethod('POST');
+        $u = requireAuth();
+        $in = bodyJson();
+        $toId = cleanText($in['toId'] ?? '', 40);
+        $signal = $in['signal'] ?? null;
+        if ($toId === '' || !is_array($signal)) fail(400, 'Sinyal panggilan tidak valid.');
+
+        $now = time();
+        $calls = array_values(array_filter(readJson($CALLS_FILE, []), fn($c) => ($now - (int)($c['ts'] ?? 0)) < 120));
+        $calls[] = [
+            'id'     => 'sig_' . bin2hex(random_bytes(5)),
+            'fromId' => $u['id'],
+            'toId'   => $toId,
+            'signal' => $signal,
+            'ts'     => $now,
+        ];
+        writeJson($CALLS_FILE, $calls);
+        respond(['ok' => true]);
+    }
+
+    case 'call_poll': {
+        $u = requireAuth();
+        $now = time();
+        $all = array_filter(readJson($CALLS_FILE, []), fn($c) => ($now - (int)($c['ts'] ?? 0)) < 120);
+        $incoming = [];
+        $keep = [];
+        foreach ($all as $c) {
+            if (($c['toId'] ?? '') === $u['id']) {
+                $incoming[] = [
+                    'id'     => $c['id'],
+                    'fromId' => $c['fromId'],
+                    'ts'     => $c['ts'],
+                    ...((array)($c['signal'] ?? [])),
+                ];
+            } else {
+                $keep[] = $c;
+            }
+        }
+        writeJson($CALLS_FILE, array_values($keep));
+        respond(['ok' => true, 'signals' => $incoming]);
     }
 
     default:
