@@ -155,8 +155,18 @@ function startCallTimer(){
   },1000);
 }
 
+function getCallUser(){
+  if(typeof USER!=='undefined'&&USER&&USER.id)return USER;
+  if(window.USER&&window.USER.id)return window.USER;
+  try{
+    const s=JSON.parse(localStorage.getItem('kiwify.sb_user.v1')||'null');
+    if(s&&s.id)return s;
+  }catch(e){}
+  return null;
+}
+
 async function sendSignal(toId,payload){
-  const activeUser=(typeof USER!=='undefined'&&USER)||window.USER||null;
+  const activeUser=getCallUser();
   if(!activeUser||!toId)return;
   await api('call_signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId:String(toId),signal:payload})});
 }
@@ -198,7 +208,8 @@ async function ensurePeerConnection(peerId){
 }
 
 async function startVoiceCall(peerId){
-  if(!peerId||!USER||sameId(peerId,meId()))return;
+  const activeUser=getCallUser();
+  if(!peerId||!activeUser||sameId(peerId,String(activeUser.id)))return;
   if(CK.call.status!=='idle'){toast('Sedang ada panggilan aktif');return}
   const peer=USERS.find(u=>sameId(u.id,peerId));
   const callId='c_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
@@ -208,7 +219,7 @@ async function startVoiceCall(peerId){
     const pc=await ensurePeerConnection(peerId);
     const offer=await pc.createOffer();
     await pc.setLocalDescription(offer);
-    await sendSignal(peerId,{type:'offer',callId,fromName:USER.username,sdp:offer});
+    await sendSignal(peerId,{type:'offer',callId,fromName:activeUser.username,sdp:offer});
   }catch(err){
     cleanupCall(false);
     toast(err.message||'Gagal memulai panggilan suara');
@@ -266,7 +277,7 @@ function endCall(reason='hangup'){
 }
 
 async function handleIncomingSignal(sig){
-  const activeUser=(typeof USER!=='undefined'&&USER)||window.USER||null;
+  const activeUser=getCallUser();
   if(!sig||!sig.type||!activeUser)return;
   const fromId=String(sig.fromId||'');
   if(!fromId||sameId(fromId,String(activeUser.id)))return;
@@ -321,8 +332,8 @@ async function handleIncomingSignal(sig){
 
 function startCallPolling(){
   if(CK.call.pollTimer)clearInterval(CK.call.pollTimer);
-  CK.call.pollTimer=setInterval(async()=>{
-    const activeUser=(typeof USER!=='undefined'&&USER)||window.USER||null;
+  const tick=async()=>{
+    const activeUser=getCallUser();
     if(!activeUser||!activeUser.id||typeof api!=='function')return;
     try{
       const r=await api('call_poll');
@@ -330,8 +341,12 @@ function startCallPolling(){
         for(const s of r.signals)await handleIncomingSignal(s);
       }
     }catch(e){}
-  },1200);
+  };
+  tick();
+  CK.call.pollTimer=setInterval(tick,1200);
 }
+window.startCallPolling=startCallPolling;
+window.cleanupCall=cleanupCall;
 startCallPolling();
 
 /* ---------- stiker: cache & pemuatan ---------- */

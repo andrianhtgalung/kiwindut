@@ -721,6 +721,49 @@ async function api(action,opts={}){
     return {ok:true};
   }
 
+  if(action==='call_signal'){
+    const u=sbLoadUser()||USER;
+    if(!u||!u.id)return {ok:true};
+    const toId=String(body.toId||'').trim();
+    const signal=body.signal||null;
+    if(!toId||!signal)return {ok:true};
+    await sbReq('call_signals',{
+      method:'POST',
+      headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({
+        from_id:String(u.id),
+        to_id:toId,
+        signal:{...signal,fromId:String(u.id)}
+      })
+    });
+    return {ok:true};
+  }
+
+  if(action==='call_poll'){
+    const u=sbLoadUser()||USER;
+    if(!u||!u.id)return {ok:true,signals:[]};
+    const me=encodeURIComponent(String(u.id));
+    const rows=await sbReq(`call_signals?select=id,from_id,signal&to_id=eq.${me}&order=id.asc&limit=30`);
+    const list=Array.isArray(rows)?rows:[];
+    if(list.length){
+      const ids=list.map(r=>r.id).filter(x=>x!==undefined&&x!==null);
+      if(ids.length){
+        await sbReq(`call_signals?id=in.(${ids.join(',')})`,{
+          method:'DELETE',
+          headers:{'Prefer':'return=minimal'}
+        }).catch(()=>{});
+      }
+    }
+    return {
+      ok:true,
+      signals:list.map(r=>({
+        id:r.id,
+        fromId:String((r.signal&&r.signal.fromId)||r.from_id||''),
+        ...(r.signal||{})
+      }))
+    };
+  }
+
   return {ok:true};
 
 }
@@ -1654,6 +1697,7 @@ function openAuthModal(){
       if(logoutBtn)logoutBtn.onclick=async()=>{
         await api('logout',{method:'POST'});
         stopChatPolling();
+        if(typeof cleanupCall==='function')cleanupCall(false);
         USER=null;MESSAGES=[];
         $('#modal-root').innerHTML='';
         applyState(readLocal());refresh();toast('Berhasil keluar');
@@ -1674,6 +1718,7 @@ function openAuthModal(){
         USER=res.user;
         await syncSocial();
         startChatPolling();
+        if(typeof startCallPolling==='function')startCallPolling();
         let st=null;try{st=(await api('state')).state}catch(e){}
         applyState(st);
         refresh();
@@ -2019,7 +2064,7 @@ clockTick();
   if(SERVER){
     await syncSocial();
     try{d=(await api('state')).state}catch(e){}
-    if(USER)startChatPolling();
+    if(USER){startChatPolling();if(typeof startCallPolling==='function')startCallPolling();}
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SERVER){metaLoad(true);usersLoad(true);if(USER)pollMessages()}});
   if(!d&&!USER)d=readLocal();
