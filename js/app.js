@@ -259,6 +259,8 @@ const API='api/api.php';
 const SB_URL='https://sunygyjszqfxcwkatqdn.supabase.co';
 const SB_KEY='sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe53w';
 const SB_TABLE='gelombang_users';
+const SB_SONGS='kiwify_songs';
+const SB_BUCKET='songs';
 const SB_USER_KEY='kiwify.sb_user.v1';
 let SERVER=false,USER=null,USERS=[],MESSAGES=[],CHAT_WITH=null,USE_SB=false;
 
@@ -314,7 +316,7 @@ async function api(action,opts={}){
     return data;
   }
 
-  const body=opts&&opts.body?JSON.parse(opts.body):{};
+  const body=opts&&typeof opts.body==='string'&&opts.body?JSON.parse(opts.body):{};
 
   if(action==='register'){
     const username=String(body.username||'').trim();
@@ -486,7 +488,72 @@ async function api(action,opts={}){
     return {ok:true};
   }
 
-  if(action==='songs')return [];
+  if(action==='songs'){
+    try{
+      const rows=await sbReq(`${SB_SONGS}?select=*&order=created_at.asc&limit=500`);
+      return (rows||[]).map(r=>({id:r.id,file:r.path,url:r.url,title:r.title,artist:r.artist,
+        duration:r.duration,uploaderId:r.uploader_id||'',uploader:r.uploader||'',uploaded:r.created_at}));
+    }catch(e){return []}
+  }
+
+  if(action==='upload'){
+    const u=sbLoadUser();
+    if(!u)throw new Error('Silakan masuk terlebih dahulu.');
+    const fd=opts.body;
+    const f=fd&&fd.get?fd.get('file'):null;
+    if(!f)throw new Error('File tidak diterima.');
+    if(f.size>50*1024*1024)throw new Error('Ukuran file maksimal 50 MB.');
+    const ext=(f.name.split('.').pop()||'').toLowerCase();
+    if(!['mp3','wav','ogg','m4a','aac','flac','opus','webm'].includes(ext))throw new Error('Format tidak didukung.');
+    const id='s'+Array.from(crypto.getRandomValues(new Uint8Array(6))).map(b=>b.toString(16).padStart(2,'0')).join('');
+    const path=id+'.'+ext;
+    const MIME={mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',m4a:'audio/mp4',aac:'audio/aac',flac:'audio/flac',opus:'audio/ogg',webm:'audio/webm'};
+    const up=await fetch(`${SB_URL}/storage/v1/object/${SB_BUCKET}/${path}`,{
+      method:'POST',
+      headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':f.type||MIME[ext]||'application/octet-stream','x-upsert':'false'},
+      body:f
+    });
+    if(!up.ok){
+      let j=null;try{j=await up.json()}catch(e){}
+      const msg=(j&&(j.message||j.error))||('HTTP '+up.status);
+      throw new Error(/bucket not found/i.test(msg)?'Bucket "'+SB_BUCKET+'" belum dibuat di Supabase.':/row-level security|policy|unauthorized/i.test(msg)?'Izin upload Supabase Storage belum diatur (jalankan SQL setup).':msg);
+    }
+    const url=`${SB_URL}/storage/v1/object/public/${SB_BUCKET}/${path}`;
+    const base=f.name.replace(/\.[^.]+$/,'');
+    const title=String(fd.get('title')||base).trim().slice(0,120)||base;
+    const artist=String(fd.get('artist')||u.username).trim().slice(0,120)||u.username;
+    const duration=Math.max(0,parseFloat(fd.get('duration'))||0);
+    try{
+      await sbReq(SB_SONGS,{method:'POST',headers:{'Prefer':'return=minimal'},
+        body:JSON.stringify({id,path,url,title,artist,duration,size:f.size,uploader_id:String(u.id),uploader:u.username})});
+    }catch(e){
+      fetch(`${SB_URL}/storage/v1/object/${SB_BUCKET}/${path}`,{method:'DELETE',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}}).catch(()=>{});
+      throw new Error('Gagal menyimpan data lagu: '+e.message+' (tabel '+SB_SONGS+' belum dibuat?)');
+    }
+    const shareTo=String(fd.get('shareTo')||'').trim();
+    if(shareTo){
+      try{
+        const target=USERS.find(x=>String(x.id)===shareTo);
+        await sbReq('gelombang_messages',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({
+          from_id:String(u.id),from_name:u.username,to_id:shareTo,to_name:target?target.username:'Pengguna',
+          text:'Mengunggah lagu baru: '+title,song_id:id,song_title:title})});
+      }catch(e){}
+    }
+    return {id,file:path,url,title,artist,duration,uploaderId:String(u.id),uploader:u.username};
+  }
+
+  if(action==='delete'){
+    const u=sbLoadUser();
+    if(!u)throw new Error('Silakan masuk terlebih dahulu.');
+    const id=String(body.id||'');
+    const rows=await sbReq(`${SB_SONGS}?select=id,path,uploader_id&id=eq.${encodeURIComponent(id)}`);
+    const row=rows&&rows[0];
+    if(!row)throw new Error('Lagu tidak ditemukan.');
+    if(row.uploader_id&&String(row.uploader_id)!==String(u.id))throw new Error('Kamu hanya bisa menghapus lagu yang kamu unggah sendiri.');
+    await fetch(`${SB_URL}/storage/v1/object/${SB_BUCKET}/${row.path}`,{method:'DELETE',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}}).catch(()=>{});
+    await sbReq(`${SB_SONGS}?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:{'Prefer':'return=minimal'}});
+    return {ok:true};
+  }
 
   if(action==='messages'){
     const u=sbLoadUser();
@@ -570,7 +637,7 @@ async function api(action,opts={}){
 }
 function addServerSong(s){
   const t={id:s.id,title:s.title,artist:s.artist||'File lokal',album:'Komunitas',genre:'Lokal',dur:+s.duration||0,
-    url:'music/'+encodeURIComponent(s.file),hue:hash(s.id)%360,style:1,local:true,server:true,
+    url:s.url||('music/'+encodeURIComponent(s.file)),hue:hash(s.id)%360,style:1,local:true,server:true,
     uploaderId:s.uploaderId||'',uploader:s.uploader||''};
   if(!BY.has(t.id))LOCAL.push(t);BY.set(t.id,t);return t;
 }
