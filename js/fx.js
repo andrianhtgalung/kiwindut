@@ -29,13 +29,11 @@ function injectHome(){
   const A=safe(()=>ALBUMS,[]);if(!A.length)return;
   const a=A[Math.floor(Date.now()/864e5)%A.length];
   const f=document.createElement('section');f.className='fx-feature';f.style.setProperty('--h',a.hue);
-  f.innerHTML=`<img src="${safe(()=>alCover(a),'')}" alt=""><div class="fx-ft"><span class="eyebrow">Pilihan hari ini</span><h2>${E(a.name)}</h2><p>${E(a.artist)} · ${E(a.genre)} · ${a.ids.length} lagu</p>
+  f.innerHTML=`<img src="${safe(()=>alCover(a),'')}" alt=""><div class="fx-ft"><span class="eyebrow">Pilihan hari ini</span><h2>${E(a.name)}</h2><p>${E(a.artist)} · ${a.ids.length} lagu</p>
     <div class="fx-fbtn"><button class="pill-btn" data-fx="feat" data-al="${E(a.name)}">Putar sekarang</button><button class="ghost-btn" style="width:auto" data-act="go" data-go="album:${E(a.name)}">Lihat album</button></div></div>
     <div class="fx-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>`;
-  const c=document.createElement('div');c.className='fx-chips';
-  c.innerHTML=Object.keys(safe(()=>GENRES,{})).map(n=>`<button data-fx="mix" data-g="${E(n)}">▶ ${E(n)}</button>`).join('');
-  g.after(f);f.after(c);
-  if(!calm)[f,c].forEach((e,i)=>e.style.animation=`fxUp .7s var(--ease) ${.05+i*.08}s backwards`);
+  g.after(f);
+  if(!calm)[f].forEach((e,i)=>e.style.animation=`fxUp .7s var(--ease) ${.05+i*.08}s backwards`);
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-fx]');if(!b)return;
@@ -81,7 +79,7 @@ function build(q){
   pages.forEach(([g,n,s])=>out.push({k:'Halaman',n,s,run:()=>go(g),ic:'→',h:n+' '+s}));
   safe(()=>S.playlists,[]).forEach(p=>out.push({k:'Playlist',n:p.name,s:p.tracks.length+' lagu',img:safe(()=>plCover(p)),run:()=>go('playlist:'+p.id),h:p.name}));
   ALBUMS.forEach(a=>out.push({k:'Album',n:a.name,s:a.artist,img:alCover(a),run:()=>go('album:'+a.name),h:a.name+' '+a.artist}));
-  ARTISTS.forEach(a=>out.push({k:'Artis',n:a.name,s:a.genre,img:safe(()=>arCover(a)),run:()=>go('artist:'+a.name),h:a.name+' '+a.genre}));
+  ARTISTS.forEach(a=>out.push({k:'Artis',n:a.name,s:'Artis',img:safe(()=>arCover(a)),run:()=>go('artist:'+a.name),h:a.name}));
   safe(()=>TRACKS.concat(LOCAL),TRACKS).forEach(t=>out.push({k:'Lagu',n:t.title,s:t.artist,img:safe(()=>tCover(t)),h:t.title+' '+t.artist+' '+(t.album||''),
     run:()=>{const al=ALBUMS.find(a=>a.name===t.album);t.local||!al?playList([t.id],0,null):playList(al.ids.slice(),al.ids.indexOf(t.id),'album:'+al.name)}}));
   return (q?out.filter(o=>o.h.toLowerCase().includes(q)):out.filter(o=>o.k==='Halaman'||o.k==='Playlist')).slice(0,9);

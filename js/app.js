@@ -58,14 +58,7 @@ const GENRES={
   'House':    {k:'house',bpm:[120,124],len:[160,190],scales:['minor','dorian'],progs:[[0,6,5,6],[0,3,0,4],[0,5,6,4]],cb:1,hue:215,style:3,blurb:'Empat ketukan, lantai dansa'},
   'Chiptune': {k:'chip', bpm:[132,148],len:[110,140],scales:['major'],progs:[[0,5,3,4],[0,3,4,4],[5,3,0,4]],cb:1,hue:95, style:4,blurb:'Suara konsol 8-bit'}
 };
-const CATALOG=[
-  ['Senja Lima','Jalan Pulang','Lo-fi',['Hujan di Kaca','Kopi Jam Dua','Jalan Pulang','Kamar Sebelah']],
-  ['Ombak Biru','Garis Pantai','Synthwave',['Neon Pelabuhan','Lampu Jembatan','Kecepatan Malam']],
-  ['Rara Kirana','Bunga Tidur','Pop',['Bunga Tidur','Satu Langkah','Surat Kecil']],
-  ['Kabut Pagi','Hutan Diam','Ambient',['Embun','Hutan Diam','Danau Pukul Lima']],
-  ['Disko Pasar','Lantai Dansa','House',['Lantai Dansa','Tengah Malam Tepat','Getar']],
-  ['Piksel 8','Level Satu','Chiptune',['Level Satu','Bos Terakhir','Simpan Permainan']]
-];
+const CATALOG=[]; // lagu bawaan dihapus: hanya unggahan pengguna yang tampil
 const TRACKS=[];const BY=new Map();
 CATALOG.forEach(([artist,album,genre,titles])=>{
   const G=GENRES[genre];const ah=(G.hue+(hash(album)%30)-15+360)%360;
@@ -83,8 +76,19 @@ CATALOG.forEach(([artist,album,genre,titles])=>{
 });
 let LOCAL=[];
 const get=id=>BY.get(id);
-const ALBUMS=[...new Set(TRACKS.map(t=>t.album))].map(n=>{const ts=TRACKS.filter(t=>t.album===n);return{name:n,artist:ts[0].artist,genre:ts[0].genre,hue:ts[0].hue,style:ts[0].style,ids:ts.map(t=>t.id)}});
-const ARTISTS=[...new Set(TRACKS.map(t=>t.artist))].map(n=>{const ts=TRACKS.filter(t=>t.artist===n);return{name:n,genre:ts[0].genre,hue:ts[0].hue,style:ts[0].style,ids:ts.map(t=>t.id)}});
+let ALBUMS=[],ARTISTS=[];
+function rebuildCatalog(){
+  const al=new Map(),ar=new Map();
+  LOCAL.forEach(t=>{
+    const an=t.album||'Unggahan';
+    if(!al.has(an))al.set(an,{name:an,artist:t.uploader||t.artist,genre:'Unggahan',hue:t.hue,style:1,ids:[]});
+    al.get(an).ids.push(t.id);
+    const rn=t.artist||'File lokal';
+    if(!ar.has(rn))ar.set(rn,{name:rn,genre:'Unggahan',hue:t.hue,style:1,ids:[]});
+    ar.get(rn).ids.push(t.id);
+  });
+  ALBUMS=[...al.values()];ARTISTS=[...ar.values()];
+}
 
 /* ============ cover art ============ */
 const COV=new Map();
@@ -636,20 +640,17 @@ async function api(action,opts={}){
 
 }
 function addServerSong(s){
-  const t={id:s.id,title:s.title,artist:s.artist||'File lokal',album:'Komunitas',genre:'Lokal',dur:+s.duration||0,
+  const t={id:s.id,title:s.title,artist:s.artist||'File lokal',album:s.uploader?('Unggahan '+s.uploader):'Komunitas',genre:'Lokal',dur:+s.duration||0,
     url:s.url||('music/'+encodeURIComponent(s.file)),hue:hash(s.id)%360,style:1,local:true,server:true,
     uploaderId:s.uploaderId||'',uploader:s.uploader||''};
-  if(!BY.has(t.id))LOCAL.push(t);BY.set(t.id,t);return t;
+  if(!BY.has(t.id))LOCAL.push(t);BY.set(t.id,t);rebuildCatalog();return t;
 }
 function readLocal(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 function applyState(d){
   S.likes=new Set();S.playlists=[];S.recent=[];
-  if(d){S.likes=new Set((d.likes||[]).filter(get));S.playlists=(d.playlists||[]).map(p=>({...p,tracks:p.tracks.filter(get)}));
+  if(d){S.likes=new Set((d.likes||[]).filter(get));S.playlists=(d.playlists||[]).filter(p=>p.id!=='pfokus'&&p.id!=='pmalam').map(p=>({...p,tracks:p.tracks.filter(get)}));
     S.recent=(d.recent||[]).filter(get);['volume','muted','shuffle','repeat','panel','vizMode','eq','theme'].forEach(k=>{if(k in d)S[k]=d[k]})}
-  else{const ids=g=>TRACKS.filter(t=>g.includes(t.genre)).map(t=>t.id);
-    S.playlists=[{id:'pfokus',name:'Fokus Belajar',desc:'Lo-fi dan ambient untuk ngerjain tugas sampai larut.',tracks:ids(['Lo-fi','Ambient'])},
-      {id:'pmalam',name:'Jalan Malam',desc:'Synthwave dan house buat perjalanan pulang.',tracks:ids(['Synthwave','House'])}];
-    ['t2','t6','t9','t15'].forEach(i=>S.likes.add(i))}
+  else{S.playlists=[]}
   if(!Array.isArray(S.eq)||S.eq.length!==5)S.eq=[0,0,0,0,0];
   if(window.innerWidth<=1100)S.panel=false;
   applyTheme();
@@ -989,7 +990,7 @@ function next(auto){
 }
 function prev(){if(E.pos()>3||P.pos===0)return seek(0);P.pos--;startTrack(P.seq[P.pos])}
 function toggle(){
-  if(!P.cur){playList(TRACKS.slice(0,4).map(t=>t.id),0,'album:Jalan Pulang');return}
+  if(!P.cur){if(!LOCAL.length){toast('Belum ada lagu. Unggah lagu dulu.');return}playList(LOCAL.map(t=>t.id),0,'local');return}
   const cur=get(P.cur);
   if(!P.playing&&cur.url&&!cur.buffer){startTrack(P.cur,E.offset);return}
   if(P.playing){E.pause();P.playing=false}else{E.play(cur,E.offset);P.playing=true}
@@ -1022,8 +1023,8 @@ function viewTracks(v){
   switch(v.type){
     case 'liked':return [...S.likes].reverse().filter(get);
     case 'playlist':{const p=S.playlists.find(p=>p.id===v.arg);return p?p.tracks.filter(get):[]}
-    case 'album':return TRACKS.filter(t=>t.album===v.arg).map(t=>t.id);
-    case 'artist':return TRACKS.filter(t=>t.artist===v.arg).map(t=>t.id);
+    case 'album':return TRACKS.concat(LOCAL).filter(t=>t.album===v.arg).map(t=>t.id);
+    case 'artist':return TRACKS.concat(LOCAL).filter(t=>t.artist===v.arg).map(t=>t.id);
     case 'genre':return TRACKS.filter(t=>t.genre===v.arg).map(t=>t.id);
     case 'local':return LOCAL.map(t=>t.id);
     case 'recent':return S.recent.filter(get);
@@ -1039,8 +1040,8 @@ function rows(ids,opts={}){
   ${ids.map((id,i)=>{const t=get(id);const on=P.cur===id;const lk=S.likes.has(id);
     return `<div class="row${on?' on':''}${on&&P.playing?' playing':''}" data-act="playrow" data-list="${k}" data-i="${i}" data-key="${esc(opts.key||'')}">
       <span class="r-n"><span class="num">${i+1}</span><span class="r-play">${ic(on&&P.playing?'pause':'play','sm')}</span><span class="eq"><i></i><i></i><i></i></span></span>
-      <span class="r-t"><img src="${tCover(t)}" alt=""><span class="r-tt"><b>${esc(t.title)}${t.uploader?`<span class="uploader-tag">@${esc(t.uploader)}</span>`:''}</b>${t.local?`<span>${esc(t.artist)}</span>`:`<a data-act="go" data-go="artist:${esc(t.artist)}">${esc(t.artist)}</a>`}</span></span>
-      <span class="r-al c-album">${t.local?`<span>${esc(t.album)}</span>`:`<a data-act="go" data-go="album:${esc(t.album)}">${esc(t.album)}</a>`}</span>
+      <span class="r-t"><img src="${tCover(t)}" alt=""><span class="r-tt"><b>${esc(t.title)}${t.uploader?`<span class="uploader-tag">@${esc(t.uploader)}</span>`:''}</b><a data-act="go" data-go="artist:${esc(t.artist)}">${esc(t.artist)}</a></span></span>
+      <span class="r-al c-album"><a data-act="go" data-go="album:${esc(t.album)}">${esc(t.album)}</a></span>
       <button class="r-like${lk?' liked':''}" data-act="like" data-id="${id}" aria-label="${lk?'Batal sukai':'Sukai'}">${ic('heart','sm')}</button>
       <span class="r-d">${fmt(t.dur)}</span>
       <button class="r-more" data-act="more" data-id="${id}" data-pl="${esc(opts.pl||'')}" aria-label="Opsi lainnya">${ic('more','sm')}</button>
@@ -1049,15 +1050,16 @@ function rows(ids,opts={}){
 function card(go,img,title,sub,round){return `<div class="card${round?' round-cv':''}" data-act="go" data-go="${esc(go)}" tabindex="0"><div class="cv"><img src="${img}" alt="">${playFab(go)}</div><b>${esc(title)}</b><small>${esc(sub)}</small></div>`}
 
 function vHome(){
+  rebuildCatalog();
   const tiles=[{go:'liked',img:null,name:'Lagu yang disukai'},...S.playlists.map(p=>({go:'playlist:'+p.id,img:plCover(p),name:p.name})),...ALBUMS.map(a=>({go:'album:'+a.name,img:alCover(a),name:a.name}))].slice(0,6);
   const rec=S.recent.filter(get).slice(0,6);
   return `<h1 class="greet">${esc(greet())}</h1>
   <div class="quick">${tiles.map(q=>`<div class="qt" data-act="go" data-go="${esc(q.go)}" tabindex="0">${q.img?`<img src="${q.img}" alt="">`:`<span class="liked-cover">${ic('heart','f')}</span>`}<span>${esc(q.name)}</span>${playFab(q.go)}</div>`).join('')}</div>
   ${LOCAL.length?`<section class="sec"><div class="sec-head"><h2>Unggahan Komunitas</h2><small>Lagu yang diunggah oleh pengguna</small></div>${rows(LOCAL.slice(0,6).map(t=>t.id),{key:'local'})}</section>`:''}
   ${rec.length?`<section class="sec"><div class="sec-head"><h2>Baru diputar</h2></div><div class="cards">${rec.map((id,i)=>{const t=get(id);return `<div class="card" data-act="playrecent" data-i="${i}" tabindex="0"><div class="cv"><img src="${tCover(t)}" alt=""><button class="play-fab" data-act="playrecent" data-i="${i}" aria-label="Putar">${ic(P.cur===id&&P.playing?'pause':'play')}</button></div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div>`}).join('')}</div></section>`:''}
-  <section class="sec"><div class="sec-head"><h2>Mix harian</h2><small>Satu genre per mix</small></div><div class="cards">${Object.entries(GENRES).map(([g,G])=>card('genre:'+g,cover('mix:'+g,G.hue,G.style),g+' Mix',G.blurb)).join('')}</div></section>
-  <section class="sec"><div class="sec-head"><h2>Album</h2></div><div class="cards">${ALBUMS.map(a=>card('album:'+a.name,alCover(a),a.name,a.artist)).join('')}</div></section>
-  <section class="sec"><div class="sec-head"><h2>Artis</h2></div><div class="cards">${ARTISTS.map(a=>card('artist:'+a.name,arCover(a),a.name,'Artis · '+a.genre,true)).join('')}</div></section>`;
+  ${ALBUMS.length?`<section class="sec"><div class="sec-head"><h2>Album</h2><small>Dari lagu yang diunggah pengguna</small></div><div class="cards">${ALBUMS.map(a=>card('album:'+a.name,alCover(a),a.name,a.artist)).join('')}</div></section>`:''}
+  ${ARTISTS.length?`<section class="sec"><div class="sec-head"><h2>Artis</h2></div><div class="cards">${ARTISTS.map(a=>card('artist:'+a.name,arCover(a),a.name,'Artis · '+a.ids.length+' lagu',true)).join('')}</div></section>`:''}
+  ${!LOCAL.length?`<div class="empty"><b>Belum ada lagu</b><span>${USER?'Unggah lagu pertamamu, nanti muncul di sini untuk semua pengguna.':'Masuk terlebih dahulu untuk mengunggah lagu.'}</span><button class="pill-btn" data-act="${USER?'upload':'auth'}">${USER?'Unggah lagu':'Masuk sekarang'}</button></div>`:''}`;
 }
 function hero({hue,img,liked,circle,eyebrow,title,desc,meta}){
   return `<header class="hero" style="--h:${hue}"><div class="hero-cv${circle?' circle':''}">${liked?`<span class="liked-cover">${ic('heart','lg')}</span>`:`<img src="${img}" alt="">`}</div>
@@ -1074,16 +1076,16 @@ function vCollection(v){
     extra=`<button class="icon-btn" data-act="plmenu" data-pl="${p.id}" aria-label="Opsi playlist">${ic('more','lg')}</button>`;
     empty=`<div class="empty"><b>Playlist ini masih kosong</b><span>Buka menu ⋯ di lagu mana pun, lalu pilih “Tambahkan ke playlist”.</span><button class="pill-btn" data-act="go" data-go="search">Cari lagu</button></div>`}
   else if(v.type==='album'){const a=ALBUMS.find(a=>a.name===v.arg);if(!a)return '';
-    h=hero({hue:a.hue,img:alCover(a),eyebrow:'Album · '+a.genre,title:a.name,meta:metaLine(ids,`<a data-act="go" data-go="artist:${esc(a.artist)}">${esc(a.artist)}</a> • 2026`)})}
+    h=hero({hue:a.hue,img:alCover(a),eyebrow:'Album',title:a.name,meta:metaLine(ids,esc(a.artist))})}
   else if(v.type==='artist'){const a=ARTISTS.find(a=>a.name===v.arg);if(!a)return '';
-    h=hero({hue:(a.hue+180)%360,img:arCover(a),circle:true,eyebrow:'Artis',title:a.name,meta:metaLine(ids,a.genre)})}
-  else if(v.type==='genre'){const G=GENRES[v.arg];h=hero({hue:G.hue,img:cover('mix:'+v.arg,G.hue,G.style),eyebrow:'Mix',title:v.arg+' Mix',desc:G.blurb+'.',meta:metaLine(ids,'Kiwify')})}
+    h=hero({hue:(a.hue+180)%360,img:arCover(a),circle:true,eyebrow:'Artis',title:a.name,meta:metaLine(ids,'Artis')})}
+  else if(v.type==='genre'&&GENRES[v.arg]){const G=GENRES[v.arg];h=hero({hue:G.hue,img:cover('mix:'+v.arg,G.hue,G.style),eyebrow:'Mix',title:v.arg+' Mix',desc:G.blurb+'.',meta:metaLine(ids,'Kiwify')})}
   else if(v.type==='local'){h=hero({hue:200,img:cover('local-hero',200,1),eyebrow:'Komunitas & Lokal',title:'Unggahan Pengguna',desc:SERVER?'Lagu yang diunggah oleh pengguna terdaftar akan tersimpan di server dan bisa didengarkan maupun dibagikan antar pengguna.':'Mode tanpa server: file hanya ada selama halaman terbuka.',meta:metaLine(ids,'Komunitas')});
     extra=`<button class="ghost-btn" style="width:auto" data-act="upload">${ic('upload','sm')} Unggah Lagu</button>`;
     empty=`<div class="empty"><b>Belum ada unggahan</b><span>${USER?'Unggah file MP3, WAV, OGG, atau M4A untuk dibagikan ke pengguna lain.':'Masuk terlebih dahulu untuk mengunggah dan berbagi lagu ke pengguna lain.'}</span><button class="pill-btn" data-act="${USER?'upload':'auth'}">${USER?'Pilih file':'Masuk sekarang'}</button></div>`}
   let more='';
-  if(v.type==='artist'){const a=ALBUMS.filter(x=>x.artist===v.arg);more=`<section class="sec"><h2>Diskografi</h2><div class="cards">${a.map(x=>card('album:'+x.name,alCover(x),x.name,'2026 · Album')).join('')}</div></section>
-    <section class="sec"><h2>Artis serupa</h2><div class="cards">${ARTISTS.filter(x=>x.name!==v.arg).slice(0,4).map(x=>card('artist:'+x.name,arCover(x),x.name,'Artis · '+x.genre,true)).join('')}</div></section>`}
+  if(v.type==='artist'){const a=ALBUMS.filter(x=>x.artist===v.arg);more=`<section class="sec"><h2>Diskografi</h2><div class="cards">${a.map(x=>card('album:'+x.name,alCover(x),x.name,'Album')).join('')}</div></section>
+    <section class="sec"><h2>Artis serupa</h2><div class="cards">${ARTISTS.filter(x=>x.name!==v.arg).slice(0,4).map(x=>card('artist:'+x.name,arCover(x),x.name,'Artis · '+x.ids.length+' lagu',true)).join('')}</div></section>`}
   return h+actionsRow(key,ids,extra)+(ids.length?rows(ids,{key,pl}):empty)+more;
 }
 
@@ -1184,10 +1186,10 @@ function vSearchShell(){return `<label class="sbox">${ic('search')}<input id="q"
 let QUERY='';
 function vResults(){
   const q=QUERY.trim().toLowerCase();
-  if(!q)return `<section class="sec"><h2>Jelajahi semua</h2><div class="genres">${Object.entries(GENRES).map(([g,G])=>`<button class="genre" style="--h:${G.hue}" data-act="go" data-go="genre:${g}">${g}<small>${TRACKS.filter(t=>t.genre===g).length} lagu</small><img src="${cover('mix:'+g,G.hue,G.style)}" alt=""></button>`).join('')}</div></section>`;
+  if(!q)return `<div class="empty"><b>Cari lagu, artis, atau album</b><span>${LOCAL.length?'Ketik judul, nama artis, atau pengunggah.':'Belum ada lagu yang diunggah.'}</span></div>`;
   const all=TRACKS.concat(LOCAL);
   const tr=all.filter(t=>(t.title+' '+t.artist+' '+t.album+' '+t.genre+' '+(t.uploader||'')).toLowerCase().includes(q)).map(t=>t.id);
-  const ar=ARTISTS.filter(a=>a.name.toLowerCase().includes(q)||a.genre.toLowerCase().includes(q));
+  const ar=ARTISTS.filter(a=>a.name.toLowerCase().includes(q));
   const al=ALBUMS.filter(a=>(a.name+' '+a.artist).toLowerCase().includes(q));
   if(!tr.length&&!ar.length&&!al.length)return `<div class="empty"><b>Tidak ada hasil untuk “${esc(QUERY)}”</b><span>Periksa ejaan, atau coba kata yang lebih pendek.</span></div>`;
   let top='';
@@ -1613,8 +1615,8 @@ async function importFiles(files){
       catch(e){toast(`Gagal mengunggah ${f.name}: ${e.message}`);await new Promise(r=>setTimeout(r,1800))}
     }
     const id='u'+(LOCAL.length+1)+Date.now().toString(36);
-    const t={id,title,artist,album:'Unggahan',genre:'Lokal',dur:buf.duration,buffer:buf,hue:Math.floor(Math.random()*360),style:1,local:true};
-    LOCAL.push(t);BY.set(id,t);ok++}
+    const t={id,title,artist,album:USER?('Unggahan '+USER.username):'Unggahan',genre:'Lokal',dur:buf.duration,buffer:buf,hue:Math.floor(Math.random()*360),style:1,local:true};
+    LOCAL.push(t);BY.set(id,t);rebuildCatalog();ok++}
   if(ok){
     toast(`${ok} lagu ditambahkan ke Unggahan Komunitas`);
     if(view.type==='messages'){await syncSocial();renderMain(false)}
@@ -1672,7 +1674,7 @@ document.addEventListener('click',e=>{
     case 'songdel':{const t=get(el.dataset.id);if(!t)break;
       modal({title:'Hapus file?',danger:true,ok:'Hapus',body:`<p>“${esc(t.title)}” akan dihapus dari server, juga dari playlist dan Lagu yang disukai.</p>`,
         onOk:()=>{api('delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:t.id})})
-          .then(()=>{const id=t.id;LOCAL=LOCAL.filter(x=>x.id!==id);BY.delete(id);S.likes.delete(id);S.recent=S.recent.filter(x=>x!==id);
+          .then(()=>{const id=t.id;LOCAL=LOCAL.filter(x=>x.id!==id);BY.delete(id);rebuildCatalog();S.likes.delete(id);S.recent=S.recent.filter(x=>x!==id);
             S.playlists.forEach(p=>p.tracks=p.tracks.filter(x=>x!==id));P.queue=P.queue.filter(x=>x!==id);
             if(P.cur===id){E.halt();E.playing=false;E.track=null;E.offset=0;P.playing=false;P.cur=null}
             const ci=P.seq.indexOf(id);if(ci>=0){P.seq.splice(ci,1);if(ci<P.pos)P.pos--}P.ctx=P.ctx.filter(x=>x!==id);
