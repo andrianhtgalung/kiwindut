@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="css/skin.css">
 <link rel="stylesheet" href="css/calm.css">
 <link rel="stylesheet" href="css/edit.css">
+<link rel="stylesheet" href="css/chat.css">
 </head>
 <body>
 <div class="app with-panel" id="app">
@@ -84,6 +85,7 @@
 
 <script src="js/supabase-cloud.js"></script>
 <script src="js/app.js"></script>
+<script src="js/chat.js"></script>
 <script src="js/pet.js"></script>
 <script src="js/fx.js"></script>
 <script>
@@ -135,7 +137,7 @@
     navigator.serviceWorker.addEventListener('controllerchange',function(){if(had)reloadWhenIdle();had=true});
   }
   // Cek versi file langsung ke server (tanpa cache) tiap 60 detik & saat tab dibuka lagi.
-  var files=['./index.html','./js/app.js','./css/edit.css','./js/fx.js','./js/pet.js'],sig=null;
+  var files=['./index.html','./js/app.js','./js/chat.js','./css/chat.css','./css/edit.css','./js/fx.js','./js/pet.js'],sig=null;
   function signature(){
     return Promise.all(files.map(function(f){
       return fetch(f+(f.indexOf('?')<0?'?':'&')+'_='+Date.now(),{cache:'no-store'}).then(function(r){

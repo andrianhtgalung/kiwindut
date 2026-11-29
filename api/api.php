@@ -17,6 +17,8 @@
  *   POST upload      -> unggah lagu (multipart: file, title, artist, duration, visibility)
  *   POST delete      -> hapus lagu unggahan milik sendiri
  *   GET  messages    -> ambil kotak masuk / percakapan pengguna aktif
+ *   GET/POST stickers, POST sticker_add / sticker_delete -> stiker kustom buatan pengguna
+ *   POST delete_msg  -> hapus pesan milik sendiri untuk semua pihak
  *   POST send_msg    -> kirim pesan teks dan/atau bagikan lagu ke pengguna lain
  */
 
@@ -36,6 +38,7 @@ $USERS_FILE = $DATA_DIR . '/users.json';
 $SONGS_FILE = $DATA_DIR . '/songs.json';
 $MSGS_FILE  = $DATA_DIR . '/messages.json';
 $GUEST_STATE= $DATA_DIR . '/state.json';
+$STICKERS_FILE = $DATA_DIR . '/stickers.json';
 $META_FILE  = $DATA_DIR . '/meta.json'; // edit nama/foto lagu, artis, album (dibagi ke semua pengguna)
 
 foreach ([$DATA_DIR, $USERS_DIR, $MUSIC_DIR] as $dir) {
@@ -424,6 +427,68 @@ switch ($action) {
         $msgs = readJson($MSGS_FILE, []);
         $mine = array_values(array_filter($msgs, fn($m) => ($m['fromId'] ?? '') === $u['id'] || ($m['toId'] ?? '') === $u['id']));
         respond(['ok' => true, 'messages' => $mine]);
+    }
+
+    case 'stickers': {
+        $u = currentUser();
+        $in = json_decode(file_get_contents('php://input'), true);
+        $in = is_array($in) ? $in : [];
+        $all = array_reverse(readJson($STICKERS_FILE, [])); // terbaru dulu
+        $out = [];
+        if (!empty($in['ids']) && is_array($in['ids'])) {
+            $ids = array_slice(array_filter($in['ids'], fn($x) => is_string($x) && preg_match('/^[A-Za-z0-9_]{1,40}$/', $x)), 0, 40);
+            $out = array_values(array_filter($all, fn($s) => in_array($s['id'], $ids, true)));
+        } elseif (($in['scope'] ?? '') === 'mine') {
+            $out = $u ? array_values(array_filter($all, fn($s) => ($s['ownerId'] ?? '') === $u['id'])) : [];
+        } else {
+            $out = array_slice($all, 0, 40);
+        }
+        respond(['ok' => true, 'stickers' => $out]);
+    }
+
+    case 'sticker_add': {
+        requireMethod('POST');
+        $u = requireAuth();
+        $in = bodyJson();
+        $image = is_string($in['image'] ?? null) ? $in['image'] : '';
+        if (strlen($image) > 200000 || !preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $image)) {
+            fail(400, 'Gambar stiker tidak valid atau terlalu besar.');
+        }
+        $all = readJson($STICKERS_FILE, []);
+        $mine = array_filter($all, fn($s) => ($s['ownerId'] ?? '') === $u['id']);
+        if (count($mine) >= 60) fail(400, 'Batas 60 stiker per pengguna. Hapus sebagian dulu.');
+        $st = [
+            'id'      => 'st' . bin2hex(random_bytes(6)),
+            'ownerId' => $u['id'],
+            'owner'   => $u['username'],
+            'name'    => cleanText($in['name'] ?? '', 30),
+            'image'   => $image,
+        ];
+        $all[] = $st;
+        writeJson($STICKERS_FILE, $all);
+        respond(['ok' => true, 'sticker' => $st], 201);
+    }
+
+    case 'sticker_delete': {
+        requireMethod('POST');
+        $u = requireAuth();
+        $id = (string)(bodyJson()['id'] ?? '');
+        $all = readJson($STICKERS_FILE, []);
+        $keep = array_values(array_filter($all, fn($s) => !(($s['id'] ?? '') === $id && ($s['ownerId'] ?? '') === $u['id'])));
+        if (count($keep) === count($all)) fail(404, 'Stiker tidak ditemukan.');
+        writeJson($STICKERS_FILE, $keep);
+        respond(['ok' => true]);
+    }
+
+    case 'delete_msg': {
+        requireMethod('POST');
+        $u = requireAuth();
+        $id = (string)(bodyJson()['id'] ?? '');
+        $msgs = readJson($MSGS_FILE, []);
+        $keep = array_values(array_filter($msgs, fn($m) => !(($m['id'] ?? '') === $id && ($m['fromId'] ?? '') === $u['id'])));
+        if (count($keep) === count($msgs)) fail(404, 'Pesan tidak ditemukan atau bukan milikmu.');
+        writeJson($MSGS_FILE, $keep);
+        respond(['ok' => true]);
     }
 
     case 'send_msg': {

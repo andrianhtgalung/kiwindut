@@ -294,6 +294,7 @@ const SB_URL='https://sunygyjszqfxcwkatqdn.supabase.co';
 const SB_KEY='sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe53w';
 const SB_TABLE='gelombang_users';
 const SB_SONGS='kiwify_songs';
+const SB_STICKERS='kiwify_stickers';
 const SB_BUCKET='songs';
 const SB_USER_KEY='kiwify.sb_user.v1';
 let SERVER=false,USER=null,USERS=[],MESSAGES=[],CHAT_WITH=null,USE_SB=false;
@@ -666,6 +667,50 @@ async function api(action,opts={}){
     };
   }
 
+  if(action==='stickers'){
+    const u=sbLoadUser();
+    const sel='select=id,owner_id,owner_name,name,image,created_at';
+    const okId=x=>/^[A-Za-z0-9_]{1,40}$/.test(x);
+    let q;
+    if(Array.isArray(body.ids)&&body.ids.length){q=`${SB_STICKERS}?${sel}&id=in.(${body.ids.filter(okId).slice(0,40).join(',')})`}
+    else if(body.scope==='mine'){if(!u)return {ok:true,stickers:[]};q=`${SB_STICKERS}?${sel}&owner_id=eq.${encodeURIComponent(u.id)}&order=created_at.desc&limit=100`}
+    else q=`${SB_STICKERS}?${sel}&order=created_at.desc&limit=40`;
+    const rows=await sbReq(q);
+    return {ok:true,stickers:(rows||[]).map(r=>({id:r.id,ownerId:r.owner_id,owner:r.owner_name||'',name:r.name||'',image:r.image}))};
+  }
+
+  if(action==='sticker_add'){
+    const u=sbLoadUser();
+    if(!u)throw new Error('Silakan masuk terlebih dahulu.');
+    const image=String(body.image||'');
+    if(!/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>200000)throw new Error('Gambar stiker tidak valid atau terlalu besar.');
+    const mine=await sbReq(`${SB_STICKERS}?select=id&owner_id=eq.${encodeURIComponent(u.id)}&limit=100`);
+    if((mine||[]).length>=60)throw new Error('Batas 60 stiker per pengguna. Hapus sebagian dulu.');
+    const id='st'+Array.from(crypto.getRandomValues(new Uint8Array(6))).map(b=>b.toString(16).padStart(2,'0')).join('');
+    const name=String(body.name||'').trim().slice(0,30);
+    await sbReq(SB_STICKERS,{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({id,owner_id:String(u.id),owner_name:u.username,name,image})});
+    return {ok:true,sticker:{id,ownerId:String(u.id),owner:u.username,name,image}};
+  }
+
+  if(action==='sticker_delete'){
+    const u=sbLoadUser();
+    if(!u)throw new Error('Silakan masuk terlebih dahulu.');
+    const id=String(body.id||'');
+    if(!/^[A-Za-z0-9_]{1,40}$/.test(id))throw new Error('ID stiker tidak valid.');
+    await sbReq(`${SB_STICKERS}?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(u.id)}`,{method:'DELETE',headers:{'Prefer':'return=minimal'}});
+    return {ok:true};
+  }
+
+  if(action==='delete_msg'){
+    const u=sbLoadUser();
+    if(!u)throw new Error('Silakan masuk terlebih dahulu.');
+    const id=String(body.id||'').trim();
+    if(!id||id.startsWith('tmp_'))throw new Error('Pesan belum terkirim.');
+    const del=await sbReq(`gelombang_messages?id=eq.${encodeURIComponent(id)}&from_id=eq.${encodeURIComponent(u.id)}`,{method:'DELETE',headers:{'Prefer':'return=representation'}});
+    if(!Array.isArray(del)||!del.length)throw new Error('Pesan tidak bisa dihapus (jalankan supabase-meta.sql terbaru).');
+    return {ok:true};
+  }
+
   return {ok:true};
 
 }
@@ -829,6 +874,9 @@ function refreshChatView(forceScroll=false){
   const wasFocused=inp&&document.activeElement===inp;
   const feedBefore=$('#chat-feed');
   const nearBottom=forceScroll||!feedBefore||(feedBefore.scrollHeight-feedBefore.scrollTop-feedBefore.clientHeight<90);
+  const feedTop=feedBefore?feedBefore.scrollTop:0;
+  const listTop=($('#ck-list')||{}).scrollTop||0;
+  const focId=document.activeElement&&(document.activeElement.id==='ck-q'||document.activeElement.id==='ck-find')?document.activeElement.id:'';
   renderMain(false);
   const newInp=$('#chat-input');
   const newSel=$('#chat-song');
@@ -837,6 +885,9 @@ function refreshChatView(forceScroll=false){
   if(newInp&&wasFocused){newInp.focus()}
   const feedAfter=$('#chat-feed');
   if(feedAfter&&nearBottom)feedAfter.scrollTop=feedAfter.scrollHeight;
+  else if(feedAfter)feedAfter.scrollTop=feedTop;
+  const nl=$('#ck-list');if(nl)nl.scrollTop=listTop;
+  if(focId){const fe=$('#'+focId);if(fe){fe.focus();try{fe.setSelectionRange(fe.value.length,fe.value.length)}catch(_){}}}
 }
 async function syncSocial(){
   if(!SERVER)return;
@@ -1139,6 +1190,7 @@ function vCollection(v){
 
 /* ============ messages & song sharing view ============ */
 function vMessages(){
+  if(window.KiwiChat)return KiwiChat.render();
   if(!SERVER){
     return `<div class="empty"><b>Server PHP tidak aktif</b><span>Fitur login, pesan, dan unggah lagu antar pengguna membutuhkan server PHP (<code>php -S localhost:8000</code>).</span></div>`;
   }
@@ -1268,6 +1320,7 @@ function renderMain(reset){
     el.className='view';
     el.innerHTML=vMessages();
     const feed=$('#chat-feed');if(feed)feed.scrollTop=feed.scrollHeight;
+    if(window.KiwiChat)KiwiChat.bind(el);
     const cf=$('#chat-form');
     if(cf)cf.onsubmit=async e=>{
       e.preventDefault();
@@ -1666,7 +1719,7 @@ async function usersLoad(live){
     if(sig===usersSig)return;
     usersSig=sig;USERS=list;
     if(USER){const me=list.find(u=>String(u.id)===String(USER.id));if(me&&(me.avatar!==USER.avatar||me.bio!==USER.bio)){USER={...USER,bio:me.bio||'',avatar:me.avatar||''};renderAuthBtn()}}
-    if(live&&!$('#modal-root').innerHTML)refresh();
+    if(live&&!$('#modal-root').innerHTML){if(view.type==='messages')refreshChatView(false);else refresh()}
   }catch(e){}
 }
 async function metaLoad(live){
@@ -1675,7 +1728,7 @@ async function metaLoad(live){
     const m=await metaFetch();const sig=JSON.stringify(m);
     if(sig===metaSig)return;
     metaSig=sig;S.edits=m;rebuildCatalog();
-    if(live&&!$('#modal-root').innerHTML)refresh();
+    if(live&&!$('#modal-root').innerHTML){if(view.type==='messages')refreshChatView(false);else refresh()}
   }catch(e){
     if(USE_SB&&!metaWarned){metaWarned=true;console.warn('Tabel '+SB_META+' belum bisa dibaca. Jalankan supabase-meta.sql di Supabase.',e)}
   }

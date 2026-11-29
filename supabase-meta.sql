@@ -41,3 +41,27 @@ where state ? '_profile';
 
 -- Pastikan kolom profil bisa dibaca & ditulis oleh aplikasi
 grant select, insert, update on public.gelombang_users to anon, authenticated;
+
+-- 3) Stiker kustom buatan pengguna (dipakai di chat, terlihat penerima)
+create table if not exists public.kiwify_stickers (
+  id         text primary key,
+  owner_id   text not null,
+  owner_name text,
+  name       text,
+  image      text not null,                 -- data-URL webp/png kecil
+  created_at timestamptz default now()
+);
+create index if not exists kiwify_stickers_owner_idx on public.kiwify_stickers(owner_id);
+grant select, insert, delete on public.kiwify_stickers to anon, authenticated;
+alter table public.kiwify_stickers enable row level security;
+drop policy if exists "kiwify_stk_read"   on public.kiwify_stickers;
+drop policy if exists "kiwify_stk_insert" on public.kiwify_stickers;
+drop policy if exists "kiwify_stk_delete" on public.kiwify_stickers;
+create policy "kiwify_stk_read"   on public.kiwify_stickers for select using (true);
+create policy "kiwify_stk_insert" on public.kiwify_stickers for insert with check (true);
+create policy "kiwify_stk_delete" on public.kiwify_stickers for delete using (true);
+
+-- 4) Hapus pesan untuk semua (hanya pesan milik sendiri, dicek di aplikasi)
+grant delete on public.gelombang_messages to anon, authenticated;
+drop policy if exists "kiwify_msg_delete" on public.gelombang_messages;
+create policy "kiwify_msg_delete" on public.gelombang_messages for delete using (true);

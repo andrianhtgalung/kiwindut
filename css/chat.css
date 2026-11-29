@@ -1,0 +1,196 @@
+/* Kiwify Chat — gaya ala Telegram (siang & malam) */
+.ck{--ck-me:color-mix(in srgb,var(--accent) 34%,var(--bg));--ck-me-fg:var(--fg);--ck-them:color-mix(in srgb,var(--fg) 9%,var(--bg));
+  display:grid;grid-template-columns:340px minmax(0,1fr);height:clamp(480px,calc(100dvh - 250px),800px);
+  background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;box-shadow:0 14px 40px rgba(0,0,0,.18)}
+:root[data-theme="light"] .ck{--ck-me:color-mix(in srgb,var(--accent) 26%,#fff);--ck-them:#fff}
+.ck *{box-sizing:border-box}
+.ck button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+.ck-ic{width:20px;height:20px;flex:none}
+
+/* ---- panel kiri ---- */
+.ck-side{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line);position:relative;background:color-mix(in srgb,var(--fg) 3%,var(--bg))}
+.ck-side-top{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.ck-ibtn{width:38px;height:38px;border-radius:50%;display:grid!important;place-items:center;flex:none;color:var(--muted)!important;transition:background .15s,color .15s}
+.ck-ibtn:hover,.ck-ibtn.on{background:color-mix(in srgb,var(--fg) 10%,transparent)!important;color:var(--fg)!important}
+.ck-search{flex:1;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--muted)}
+.ck-search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--fg);font-size:14px}
+.ck-search:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}
+.ck-tabs{display:flex;gap:4px;padding:2px 12px 8px;border-bottom:1px solid var(--line)}
+.ck-tabs button{padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ck-tabs button.on{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--fg)}
+.ck-tabs i{font-style:normal;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}
+.ck-list{flex:1;overflow:auto;padding:6px}
+.ck-empty-list{padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}
+.ck-item{display:flex!important;align-items:center;gap:12px;width:100%;padding:9px 10px;border-radius:12px}
+.ck-item:hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.ck-item.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.ck-av{width:48px;height:48px;border-radius:50%;object-fit:cover;display:grid;place-items:center;flex:none;background:var(--grad,var(--accent));color:var(--accent-ink);font-weight:800;font-size:18px;text-transform:uppercase}
+.ck-av.sq{border-radius:10px;width:40px;height:40px}
+.ck-avw{position:relative;flex:none;display:inline-flex}
+.ck-dot{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:transparent;border:2px solid var(--bg)}
+.ck-dot.on{background:#3ecf6e}
+.ck-imid{flex:1;min-width:0;display:grid;gap:3px}
+.ck-irow{display:flex;align-items:center;gap:6px;min-width:0}
+.ck-irow b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ck-irow small{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.ck-irow small.hot{color:var(--accent)}
+.ck-mute{color:var(--muted);display:inline-flex}.ck-mute .ck-ic{width:14px;height:14px}
+.ck-prev{flex:1;min-width:0;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-prev em{font-style:normal;color:var(--fg);opacity:.75}
+.ck-badge{min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;display:grid;place-items:center}
+.ck-badge.mute{background:color-mix(in srgb,var(--fg) 25%,transparent);color:var(--fg)}
+.ck-tk{font-size:11px;letter-spacing:-2px;color:var(--muted)}
+.ck-tk.read{color:#4fa8ff}.ck-tk.delivered{color:var(--muted)}
+
+/* ---- popup menu ---- */
+.ck-pop{position:absolute;z-index:30;min-width:220px;padding:6px;border-radius:14px;background:var(--surface-solid,var(--bg));border:1px solid var(--line-strong,var(--line));box-shadow:0 18px 44px rgba(0,0,0,.35);animation:ckpop .14s ease-out}
+@keyframes ckpop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.ck-pop button{display:flex!important;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:9px;font-size:14px}
+.ck-pop button:hover{background:color-mix(in srgb,var(--fg) 9%,transparent)}
+.ck-pop button .ck-ic{color:var(--muted)}
+.ck-pop button.danger,.ck-pop button.danger .ck-ic{color:#ef6a6a}
+.ck-menu{top:56px;left:10px;width:270px}
+.ck-menu-me{display:flex;align-items:center;gap:12px;padding:10px 12px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.ck-menu-me .ck-av{width:44px;height:44px;font-size:16px}
+.ck-menu-me span{display:grid;gap:2px;min-width:0}.ck-menu-me small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-hmenu{top:56px;right:10px}
+
+/* ---- panel kanan ---- */
+.ck-main{display:flex;flex-direction:column;min-width:0;position:relative;min-height:0}
+.ck-blank{margin:auto;text-align:center;display:grid;gap:8px;justify-items:center;color:var(--muted);padding:24px;max-width:300px}
+.ck-blank .ck-ic{width:46px;height:46px;opacity:.6}.ck-blank b{color:var(--fg);font-size:16px}
+.ck-blank.sm{font-size:13px;line-height:1.6;margin:auto}
+.ck-head{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--fg) 3%,var(--bg));position:relative;z-index:5}
+.ck-peer{flex:1;display:flex!important;align-items:center;gap:12px;min-width:0;padding:2px 6px;border-radius:12px}
+.ck-peer:hover{background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.ck-peer .ck-av{width:42px;height:42px;font-size:16px}
+.ck-peer>span:last-child{display:grid;gap:1px;min-width:0}
+.ck-peer b{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-peer small{font-size:12.5px;color:var(--muted)}.ck-peer small.on{color:var(--accent)}
+.ck-backbtn{display:none!important}
+.ck-findbar{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);color:var(--muted)}
+.ck-findbar input{flex:1;background:none;border:0;outline:0;color:var(--fg);font-size:14px}
+
+/* ---- daftar pesan + latar ---- */
+.ck .ck-feed{flex:1;min-height:0;max-height:none;overflow:auto;padding:14px 16px 10px;display:flex;flex-direction:column;gap:2px;scroll-behavior:smooth;background-color:var(--bg)}
+.ck[data-bg=aurora] .ck-feed,.ck-bgsw[data-bg=aurora]{background-image:radial-gradient(600px 300px at 10% 0%,color-mix(in srgb,var(--accent) 20%,transparent),transparent),radial-gradient(500px 360px at 100% 100%,color-mix(in srgb,#5b8cff 18%,transparent),transparent)}
+.ck[data-bg=sage] .ck-feed,.ck-bgsw[data-bg=sage]{background-image:linear-gradient(160deg,color-mix(in srgb,#7fa58b 26%,transparent),color-mix(in srgb,#4d7a6b 14%,transparent))}
+.ck[data-bg=night] .ck-feed,.ck-bgsw[data-bg=night]{background-image:linear-gradient(180deg,#0e1424,#1a1f3a);--ck-them:#262c4a}
+.ck[data-bg=night] .ck-feed{color:#f1f1f6}.ck[data-bg=night] .ck-day span{background:rgba(255,255,255,.12);color:#e8e8f0}
+.ck[data-bg=sunset] .ck-feed,.ck-bgsw[data-bg=sunset]{background-image:linear-gradient(170deg,color-mix(in srgb,#ff9a62 30%,transparent),color-mix(in srgb,#c24b8a 22%,transparent))}
+.ck[data-bg=dots] .ck-feed,.ck-bgsw[data-bg=dots]{background-image:radial-gradient(color-mix(in srgb,var(--fg) 14%,transparent) 1.2px,transparent 1.4px);background-size:18px 18px}
+.ck-bgsw{display:block;width:100%;height:64px;border-radius:12px;border:1px solid var(--line);background-color:var(--bg);margin-bottom:6px}
+.ck-day{align-self:center;margin:10px 0 6px;position:sticky;top:2px;z-index:2}
+.ck-day span{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--fg) 14%,var(--bg));color:var(--muted);backdrop-filter:blur(6px)}
+
+/* ---- gelembung ---- */
+.ck-msg{position:relative;max-width:min(76%,520px);padding:7px 11px 6px;border-radius:16px;display:flex;flex-direction:column;gap:3px;font-size:14.5px;line-height:1.4;word-break:break-word;animation:ckin .18s ease-out}
+@keyframes ckin{from{opacity:0;transform:translateY(6px)}}
+.ck-msg.them{align-self:flex-start;background:var(--ck-them);color:var(--fg);border-bottom-left-radius:5px}
+.ck-msg.me{align-self:flex-end;background:var(--ck-me);color:var(--ck-me-fg);border-bottom-right-radius:5px}
+.ck-msg.first{margin-top:8px}
+.ck-msg.them.cont{border-top-left-radius:5px}.ck-msg.me.cont{border-top-right-radius:5px}
+.ck-msg.them.more:not(.last){border-bottom-left-radius:5px}.ck-msg.me.more:not(.last){border-bottom-right-radius:5px}
+.ck-msg.last.them::before,.ck-msg.last.me::before{content:"";position:absolute;bottom:0;width:10px;height:12px;background:inherit}
+.ck-msg.last.them::before{left:-5px;clip-path:polygon(100% 0,100% 100%,0 100%);border-bottom-right-radius:0}
+.ck-msg.last.me::before{right:-5px;clip-path:polygon(0 0,100% 100%,0 100%)}
+.ck-msg.flash{animation:ckflash 1.2s}
+@keyframes ckflash{30%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 60%,transparent)}}
+.ck-text{white-space:pre-wrap}
+.ck-text.big{font-size:42px;line-height:1.15}
+.ck-text a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.ck-text mark{background:color-mix(in srgb,var(--accent) 55%,transparent);color:inherit;border-radius:3px}
+.ck-msg.bigemoji{background:transparent!important;padding:0 4px}.ck-msg.bigemoji::before{display:none}
+.ck-time{align-self:flex-end;display:inline-flex;align-items:center;gap:3px;font-size:11px;color:color-mix(in srgb,var(--fg) 55%,transparent);margin-top:-1px}
+.ck-quote{display:grid;gap:1px;padding:4px 9px;margin-bottom:2px;border-left:3px solid var(--accent);border-radius:4px 8px 8px 4px;background:color-mix(in srgb,var(--accent) 14%,transparent);cursor:pointer;font-size:12.5px}
+.ck-quote b{color:var(--accent);font-size:12.5px}.ck-quote span{opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.ck-song{display:flex!important;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 8%,transparent);min-width:200px}
+.ck-song:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.ck-song-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--grad,var(--accent));color:var(--accent-ink)}
+.ck-song span:last-child{display:grid;gap:1px;min-width:0}.ck-song b{font-size:13.5px}.ck-song small{font-size:12px;color:var(--muted)}
+.ck-mbtn{position:absolute;top:2px;width:26px;height:26px;border-radius:50%;display:grid!important;place-items:center;opacity:0;background:color-mix(in srgb,var(--bg) 80%,transparent)!important;transition:opacity .15s}
+.ck-msg.me .ck-mbtn{left:-30px}.ck-msg.them .ck-mbtn{right:-30px}
+.ck-msg:hover .ck-mbtn,.ck-mbtn:focus-visible{opacity:1}
+.ck-mbtn .ck-ic{width:16px;height:16px}
+.ck-msg .ck-mm{top:28px;min-width:190px}.ck-msg.me .ck-mm{right:0}.ck-msg.them .ck-mm{left:0}
+.ck-msg.last:last-child .ck-mm,.ck-msg.last:nth-last-child(-n+2) .ck-mm{top:auto;bottom:28px}
+
+/* ---- stiker di chat ---- */
+.ck-msg.stk{background:transparent!important;padding:2px;box-shadow:none}.ck-msg.stk::before{display:none}
+.ck-stk{width:168px;height:168px;object-fit:contain;display:block;filter:drop-shadow(0 3px 8px rgba(0,0,0,.25));-webkit-user-drag:none;user-select:none}
+.ck-stk.inline{width:120px;height:120px}
+.ck-ph{border-radius:22px;background:linear-gradient(100deg,color-mix(in srgb,var(--fg) 8%,transparent) 30%,color-mix(in srgb,var(--fg) 16%,transparent) 50%,color-mix(in srgb,var(--fg) 8%,transparent) 70%);background-size:200% 100%;animation:ckshim 1.2s linear infinite;filter:none}
+@keyframes ckshim{to{background-position:-200% 0}}
+.ck-msg.stk .ck-time{background:color-mix(in srgb,#000 45%,transparent);color:#fff;padding:1px 8px;border-radius:999px;margin-top:-22px;margin-right:6px;position:relative}
+.ck-msg.stk .ck-tk{color:#cfe6ff}
+
+/* ---- balasan & composer ---- */
+.ck-replybar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--fg) 3%,var(--bg));color:var(--accent)}
+.ck-replybar span{flex:1;min-width:0;display:grid;border-left:3px solid var(--accent);padding-left:8px}
+.ck-replybar b{font-size:12.5px}.ck-replybar small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-form{display:flex;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--fg) 3%,var(--bg))}
+.ck-form input{flex:1;min-width:0;height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--fg) 6%,var(--bg));color:var(--fg);font-size:15px;outline:0}
+.ck-form input:focus{border-color:var(--accent)}
+.ck-send{width:42px;height:42px;border-radius:50%;display:grid!important;place-items:center;flex:none;background:var(--grad,var(--accent))!important;color:var(--accent-ink)!important;transition:transform .12s}
+.ck-send:hover{transform:scale(1.07)}.ck-send:active{transform:scale(.94)}
+
+/* ---- panel emoji & stiker ---- */
+.ck-panel{height:272px;display:flex;flex-direction:column;border-top:1px solid var(--line);background:color-mix(in srgb,var(--fg) 3%,var(--bg))}
+.ck-ptabs,.ck-stabs{display:flex;gap:4px;padding:6px 10px 0}
+.ck-ptabs button,.ck-stabs button{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted)}
+.ck-ptabs button.on,.ck-stabs button.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--fg)}
+.ck-pbody{flex:1;overflow:auto;padding:4px 10px 10px}
+.ck-pbody h4{margin:10px 2px 4px;font-size:12px;color:var(--muted);font-weight:600}
+.ck-egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:2px}
+.ck-egrid button{font-size:24px;padding:4px;border-radius:8px;text-align:center}.ck-egrid button:hover{background:color-mix(in srgb,var(--fg) 10%,transparent)}
+.ck-sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;padding:8px 0}
+.ck-sgrid.big{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.ck-sitem{position:relative;aspect-ratio:1;border-radius:12px;display:grid;place-items:center;padding:4px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.ck-sitem:hover{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.ck-sitem img{width:100%;height:100%;object-fit:contain}
+.ck-snew{aspect-ratio:1;border-radius:12px;display:grid!important;place-items:center;align-content:center;gap:4px;border:2px dashed var(--line-strong,var(--line));color:var(--muted);font-size:12px;text-align:center!important}
+.ck-snew:hover{border-color:var(--accent);color:var(--accent)}
+.ck-sdel{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;display:grid!important;place-items:center;background:#e24b4b!important;color:#fff!important}
+.ck-sdel .ck-ic{width:13px;height:13px}
+.ck-hint{color:var(--muted);font-size:13px;text-align:center;padding:12px 6px}
+
+/* ---- modal ---- */
+.ck-modal{display:grid;gap:10px;max-height:88dvh;overflow:auto}
+.ck-modal.wide{width:min(560px,94vw)}
+.ck-modal h2{margin:0}
+.ck-mq,.ck-fl input,.ck-sm-opts select{width:100%;padding:10px 14px;border-radius:12px;border:1px solid var(--line-strong,var(--line));background:color-mix(in srgb,var(--fg) 6%,transparent);color:var(--fg);font-size:14px;outline:0}
+.ck-mq:focus,.ck-fl input:focus{border-color:var(--accent)}
+.ck-mlist{display:grid;gap:2px;max-height:340px;overflow:auto}
+.ck-mlist button{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;color:inherit;background:none;border:0;text-align:left;cursor:pointer;font:inherit}
+.ck-mlist button:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.ck-mlist button[hidden]{display:none}
+.ck-mlist .ck-av{width:40px;height:40px;font-size:15px}
+.ck-mlist span{display:grid;gap:1px;min-width:0}.ck-mlist small{color:var(--muted);font-size:12px}
+.ck-bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ck-bgs button{padding:6px;border-radius:14px;border:2px solid transparent;background:none;color:inherit;font:inherit;font-size:13px;text-align:center;cursor:pointer}
+.ck-bgs button.on{border-color:var(--accent)}
+.ck-sm{width:min(430px,94vw)}
+.ck-sm-stage{position:relative;width:260px;height:260px;margin:0 auto;border-radius:18px;overflow:hidden;background:repeating-conic-gradient(color-mix(in srgb,var(--fg) 10%,transparent) 0 25%,transparent 0 50%) 0 0/20px 20px}
+.ck-sm-stage canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.ck-sm-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;color:var(--muted);pointer-events:none}
+.ck-sm-empty[hidden]{display:none}.ck-sm-empty .ck-ic{width:40px;height:40px}
+.ck-sm-row{display:flex;justify-content:center}.ck-file{cursor:pointer;display:inline-block}
+.ck-fl{display:grid;gap:5px;font-size:12.5px;color:var(--muted)}
+.ck-fl input[type=range]{padding:0;accent-color:var(--accent);border:0;background:none}
+.ck-sm-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12.5px;color:var(--muted)}
+.ck-sm-opts label{display:grid;gap:5px}
+.ck-chk{grid-column:1/-1;display:flex!important;align-items:center;gap:8px;color:var(--fg)}
+.ck-chk input{accent-color:var(--accent);width:16px;height:16px}
+
+/* ---- HP: satu panel seperti Telegram ---- */
+@media (max-width:860px){
+  .ck{grid-template-columns:1fr;height:calc(100dvh - 300px);min-height:440px;border-radius:14px}
+  .ck-side,.ck-main{grid-column:1;grid-row:1}
+  .ck:not(.in-chat) .ck-main{display:none}
+  .ck.in-chat .ck-side{display:none}
+  .ck-backbtn{display:grid!important}
+  .ck-msg{max-width:84%}
+  .ck-mbtn{opacity:.55}.ck-msg.me .ck-mbtn{left:-26px}.ck-msg.them .ck-mbtn{right:-26px}
+  .ck-panel{height:230px}
+}
+@media (prefers-reduced-motion:reduce){.ck-msg,.ck-pop,.ck-ph{animation:none}}

@@ -69,6 +69,14 @@ Status mode terlihat di bagian bawah sidebar.
 - Mode PHP: profil disimpan di `data/users.json` (aksi `update_profile`, dibaca lewat `users`).
 - Mode Supabase: jalankan `supabase-meta.sql` sekali (membuat `kiwify_meta` dan kolom `bio`, `avatar` pada `gelombang_users`).
 
+## Chat ala Telegram + stiker kustom
+- **Daftar chat**: pencarian, tab Semua / Belum dibaca / Online, pratinjau pesan terakhir, jam, centang baca, lencana belum dibaca. Di HP tampil satu panel dengan tombol kembali.
+- **Menu ☰**: Profil saya, Kontak, Stiker saya, Latar chat (6 pilihan), Unggah & kirim lagu, Tandai semua dibaca, Muat ulang.
+- **Menu chat ⋮**: Lihat profil, Cari di chat, Bisukan, Kirim lagu, Bersihkan riwayat.
+- **Pesan**: gelembung bergrup dengan ekor, pemisah hari, balas (kutipan), salin, teruskan, hapus untuk saya / untuk semua (klik kanan atau tombol ⋯ pada pesan), emoji besar, tautan aktif, kartu lagu.
+- **Stiker kustom**: tombol 😊 → tab Stiker → **Buat**. Pilih gambar, geser/zoom, tambah teks, pilih bentuk (kotak membulat, lingkaran, bebas transparan) dan garis tepi putih. Stiker tersimpan di server (maks. 60 per pengguna) dan tampil di chat penerima; tab *Komunitas* menampilkan stiker pengguna lain.
+- Data stiker: tabel `kiwify_stickers` (Supabase, lihat `supabase-meta.sql`) atau `data/stickers.json` (PHP). Balasan dan stiker dikodekan di awal teks pesan (`⟦r:id⟧`, `⟦s:id⟧`), jadi tabel pesan tidak perlu diubah.
+
 ## API (`api/api.php?action=...`)
 
 | Aksi     | Metode | Keterangan                                              |
@@ -79,6 +87,9 @@ Status mode terlihat di bagian bawah sidebar.
 | `songs`  | GET    | Daftar lagu unggahan                                    |
 | `users`  | GET    | Daftar pengguna + bio & foto profil (semua pengguna)    |
 | `update_profile` | POST | Ubah bio & foto profil sendiri (wajib login)       |
+| `stickers` | POST | Ambil stiker (`ids`, `scope`: mine / community)        |
+| `sticker_add` / `sticker_delete` | POST | Buat / hapus stiker sendiri (wajib login) |
+| `delete_msg` | POST | Hapus pesan milik sendiri untuk semua pihak          |
 | `meta`   | GET    | Edit nama/foto lagu, artis, album (semua pengguna)      |
 | `meta_set` | POST | Ubah/hapus satu edit (wajib login)                      |
 | `upload` | POST   | Unggah lagu (multipart: `file`, `title`, `artist`, `duration`) |
