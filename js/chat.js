@@ -54,6 +54,7 @@ const CK={
   cleared:LS('kiwify.chat.cleared',{}),
   draft:'',
   seenWith:'',
+  scrollTop:null,
   renderedMsgIds:new Set(),
   stk:new Map(),mine:[],comm:[],stkTried:new Set(),stkFetching:false,stkLoaded:{mine:false,comm:false},
   call:{status:'idle',peerId:null,peerName:'',callId:null,muted:false,seconds:0,timer:null,pollTimer:null,pc:null,stream:null,remoteAudio:null,pendingCandidates:[]}
@@ -513,12 +514,15 @@ function mainHtml(peer){
     </form>`;
 }
 function render(){
+  const curFeed=document.getElementById('chat-feed');
+  if(curFeed&&CK.renderedMsgIds.size)CK.scrollTop=curFeed.scrollTop;
   if(!SERVER)return `<div class="empty"><b>Server tidak aktif</b><span>Fitur login, pesan, dan unggah lagu antar pengguna membutuhkan server.</span></div>`;
   if(!USER)return `<div class="empty"><b>Masuk untuk berkirim pesan &amp; berbagi lagu</b><span>Buat akun atau masuk agar bisa mengirim pesan, lagu, dan stiker ke pengguna lain.</span><button class="pill-btn" data-act="auth">Masuk / Daftar</button></div>`;
   const peers=USERS.filter(u=>!sameId(u.id,USER.id));
   if(CHAT_WITH&&!CK.ui.open&&CK.seenWith!==String(CHAT_WITH)){
     CK.ui.open=true;
     CK.renderedMsgIds.clear();
+    CK.scrollTop=null;
   }
   CK.seenWith=String(CHAT_WITH||'');
   const peer=CK.ui.open?peers.find(u=>sameId(u.id,CHAT_WITH)):null;
@@ -564,13 +568,13 @@ async function send({text='',songId='',stk='',toId=null,keepReply=false}={}){
   const opt={id:tempId,_pending:true,fromId:USER.id,fromName:USER.username,toId:peerId,toName:peer?peer.username:'',text:body,songId:songId||'',songTitle:songObj?songObj.title:'',
     deliveredAt:peer&&isUserOnline(peer)?new Date().toISOString():null,readAt:null,createdAt:new Date(now).toISOString(),ts:Math.floor(now/1000)};
   MESSAGES.push(opt);
-  redraw(true);
+  redraw(false);
   try{
     const res=await api('send_msg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId:peerId,text:body,songId,songTitle:opt.songTitle})});
     MESSAGES=MESSAGES.filter(m=>m.id!==tempId);
     if(res&&res.message)mergeMessages([res.message]);
     if(!toId)clearChatInput();
-    redraw(true);
+    redraw(false);
   }catch(err){
     MESSAGES=MESSAGES.filter(m=>m.id!==tempId);
     if(!toId&&text){CK.draft=text;const inp=$('#chat-input');if(inp)inp.value=text}
@@ -711,11 +715,11 @@ const ACT={
   hmenu(){const v=!CK.ui.hmenu;closePops();CK.ui.hmenu=v;redraw()},
   filter(v){CK.ui.filter=v;redraw()},
   open(v){
-    if(!sameId(CHAT_WITH,v))CK.renderedMsgIds.clear();
+    if(!sameId(CHAT_WITH,v)){CK.renderedMsgIds.clear();CK.scrollTop=null;}
     CHAT_WITH=v;CK.ui.open=true;CK.ui.reply=null;CK.ui.find=null;CK.ui.panel=null;CK.draft='';
     closePops();markThreadRead(v);redraw(true);
   },
-  back(){CK.ui.open=false;CK.ui.find=null;CK.ui.panel=null;CK.renderedMsgIds.clear();redraw()},
+  back(){CK.ui.open=false;CK.ui.find=null;CK.ui.panel=null;CK.renderedMsgIds.clear();CK.scrollTop=null;redraw()},
   profile(){closePops();if(CHAT_WITH)viewPeerProfileModal(CHAT_WITH);redraw()},
   myprofile(){closePops();redraw();openAuthModal()},
   contacts(){closePops();redraw();contactsModal('Kontak',id=>ACT.open(id))},
@@ -732,7 +736,7 @@ const ACT={
     closePops();redraw();
     const peer=USERS.find(u=>sameId(u.id,CHAT_WITH));if(!peer)return;
     modal({title:'Bersihkan riwayat?',body:`<p style="color:var(--muted);font-size:14px">Pesan dengan ${esc(peer.username)} disembunyikan dari tampilanmu. Penerima tetap melihat pesannya.</p>`,ok:'Bersihkan',danger:true,
-      onOk:()=>{CK.cleared[CHAT_WITH]=Math.floor(Date.now()/1000);LSset('kiwify.chat.cleared',CK.cleared);CK.renderedMsgIds.clear();redraw()}});
+      onOk:()=>{CK.cleared[CHAT_WITH]=Math.floor(Date.now()/1000);LSset('kiwify.chat.cleared',CK.cleared);CK.renderedMsgIds.clear();CK.scrollTop=null;redraw()}});
   },
   panel(){closePops();CK.ui.panel=CK.ui.panel?null:CK.ui.ptab;if(CK.ui.panel&&CK.ui.ptab==='stk')loadStk();redraw()},
   ptab(v){CK.ui.ptab=v;CK.ui.panel=v;if(v==='stk')loadStk();redraw()},
@@ -811,10 +815,14 @@ window.KiwiChat={
     if(feed){
       const wasEmpty=!CK.renderedMsgIds.size;
       feed.querySelectorAll('.ck-msg[data-mid]').forEach(el=>CK.renderedMsgIds.add(String(el.dataset.mid)));
+      feed.style.scrollBehavior='auto';
       if(wasEmpty){
-        feed.style.scrollBehavior='auto';
         feed.scrollTop=feed.scrollHeight;
-        feed.style.scrollBehavior='';
+        CK.scrollTop=feed.scrollTop;
+      }else if(CK.scrollTop!==null){
+        const saved=CK.scrollTop;
+        feed.scrollTop=saved;
+        requestAnimationFrame(()=>{if(feed.isConnected)feed.scrollTop=saved});
       }
     }
     stkEnsure(root);

@@ -72,7 +72,7 @@
 .ck-findbar input{flex:1;background:none;border:0;outline:0;color:var(--fg);font-size:14px}
 
 /* ---- daftar pesan + latar ---- */
-.ck .ck-feed{flex:1;min-height:0;max-height:none;overflow:auto;padding:14px 16px 10px;display:flex;flex-direction:column;gap:2px;scroll-behavior:smooth;background-color:var(--bg)}
+.ck .ck-feed{flex:1;min-height:0;max-height:none;overflow:auto;padding:14px 16px 10px;display:flex;flex-direction:column;gap:2px;scroll-behavior:auto;overflow-anchor:none;background-color:var(--bg)}
 .ck[data-bg=aurora] .ck-feed,.ck-bgsw[data-bg=aurora]{background-image:radial-gradient(600px 300px at 10% 0%,color-mix(in srgb,var(--accent) 20%,transparent),transparent),radial-gradient(500px 360px at 100% 100%,color-mix(in srgb,#5b8cff 18%,transparent),transparent)}
 .ck[data-bg=sage] .ck-feed,.ck-bgsw[data-bg=sage]{background-image:linear-gradient(160deg,color-mix(in srgb,#7fa58b 26%,transparent),color-mix(in srgb,#4d7a6b 14%,transparent))}
 .ck[data-bg=night] .ck-feed,.ck-bgsw[data-bg=night]{background-image:linear-gradient(180deg,#0e1424,#1a1f3a);--ck-them:#262c4a}
