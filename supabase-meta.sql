@@ -1,0 +1,43 @@
+-- Kiwify — jalankan SEKALI di Supabase > SQL Editor.
+-- Membuat tabel edit bersama (nama & foto lagu/artis/album) dan kolom profil,
+-- supaya semuanya terlihat oleh pengguna lain.
+
+-- 1) Edit bersama: nama & foto lagu, artis, album
+create table if not exists public.kiwify_meta (
+  id         text primary key,            -- "song:<id>", "artist:<kunci>", "album:<kunci>"
+  kind       text not null check (kind in ('song','artist','album')),
+  key        text not null,
+  name       text,
+  image      text,                        -- data-URL gambar (sudah dikompres di browser)
+  updated_by text,
+  updated_at timestamptz default now()
+);
+
+-- Hak akses tabel untuk role yang dipakai aplikasi (tanpa ini muncul "permission denied")
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.kiwify_meta to anon, authenticated;
+
+alter table public.kiwify_meta enable row level security;
+
+drop policy if exists "kiwify_meta_read"   on public.kiwify_meta;
+drop policy if exists "kiwify_meta_insert" on public.kiwify_meta;
+drop policy if exists "kiwify_meta_update" on public.kiwify_meta;
+drop policy if exists "kiwify_meta_delete" on public.kiwify_meta;
+create policy "kiwify_meta_read"   on public.kiwify_meta for select using (true);
+create policy "kiwify_meta_insert" on public.kiwify_meta for insert with check (true);
+create policy "kiwify_meta_update" on public.kiwify_meta for update using (true) with check (true);
+create policy "kiwify_meta_delete" on public.kiwify_meta for delete using (true);
+
+-- 2) Profil pengguna: bio & foto profil terlihat semua pengguna
+alter table public.gelombang_users add column if not exists bio       text default '';
+alter table public.gelombang_users add column if not exists avatar    text default '';
+alter table public.gelombang_users add column if not exists last_seen timestamptz;
+
+-- Pindahkan profil lama yang tersimpan di state._profile ke kolom baru
+update public.gelombang_users
+set bio    = coalesce(nullif(bio, ''),    state->'_profile'->>'bio',    ''),
+    avatar = coalesce(nullif(avatar, ''), state->'_profile'->>'avatar', '')
+where state ? '_profile';
+
+-- Pastikan kolom profil bisa dibaca & ditulis oleh aplikasi
+grant select, insert, update on public.gelombang_users to anon, authenticated;

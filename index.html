@@ -115,11 +115,45 @@
     setTimeout(()=>location.reload(),350);
   });
 })();
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
-}
+(function(){
+  var reloading=false;
+  function reloadNow(){if(reloading)return;reloading=true;location.reload()}
+  // Muat ulang hanya saat lagu tidak sedang diputar; kalau sedang diputar, tunda sampai jeda.
+  function reloadWhenIdle(){
+    if(typeof P==='undefined'||!P.playing){reloadNow();return}
+    var t=setInterval(function(){if(!P.playing){clearInterval(t);reloadNow()}},3000);
+  }
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){
+        var check=function(){reg.update().catch(function(){})};
+        setInterval(check,60000);
+        document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
+      }).catch(function(){});
+    });
+    var had=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange',function(){if(had)reloadWhenIdle();had=true});
+  }
+  // Cek versi file langsung ke server (tanpa cache) tiap 60 detik & saat tab dibuka lagi.
+  var files=['./index.html','./js/app.js','./css/edit.css','./js/fx.js','./js/pet.js'],sig=null;
+  function signature(){
+    return Promise.all(files.map(function(f){
+      return fetch(f+(f.indexOf('?')<0?'?':'&')+'_='+Date.now(),{cache:'no-store'}).then(function(r){
+        return r.ok?r.text().then(function(t){var h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h}):'x';
+      }).catch(function(){return 'x'});
+    })).then(function(a){return a.join('|')});
+  }
+  function poll(){
+    if(!navigator.onLine)return;
+    signature().then(function(s){
+      if(s.indexOf('x')>=0&&s.split('|').every(function(p){return p==='x'}))return;
+      if(sig===null){sig=s;return}
+      if(s!==sig){sig=s;reloadWhenIdle()}
+    });
+  }
+  window.addEventListener('load',function(){poll();setInterval(poll,60000)});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
+})();
 </script>
 </body>
 </html>

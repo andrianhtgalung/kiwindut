@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kiwify-pwa-v24';
+const CACHE_NAME = 'kiwify-pwa-v25';
 const APP_SHELL = [
   './',
   './index.html',
@@ -37,28 +37,28 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
+// Network-first: selalu ambil versi terbaru dari server, cache hanya cadangan saat offline.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.pathname.includes('/api/') || url.hostname.includes('supabase')) {
-    return;
-  }
+  if (url.pathname.includes('/api/') || url.hostname.includes('supabase')) return;
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((networkRes) => {
-          if (networkRes && networkRes.status === 200 && url.origin === self.location.origin) {
-            const copy = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return networkRes;
-        })
-        .catch(() => cached);
-
-      return cached || fetchPromise;
-    })
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
   );
 });
