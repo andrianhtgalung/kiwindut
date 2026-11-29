@@ -328,7 +328,12 @@ function extractProfile(row){
   };
 }
 async function sbReq(path,opts={}){
-  const r=await fetch(`${SB_URL}/rest/v1/${path}`,{...opts,headers:sbHeaders(opts.headers||{})});
+  const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+  const to=ctl?setTimeout(()=>ctl.abort(),15000):null;
+  let r;
+  try{r=await fetch(`${SB_URL}/rest/v1/${path}`,{cache:'no-store',...opts,signal:ctl?ctl.signal:undefined,headers:sbHeaders(opts.headers||{})})}
+  catch(e){throw new Error(e&&e.name==='AbortError'?'Koneksi lambat, coba lagi.':(e&&e.message)||'Gagal terhubung')}
+  finally{if(to)clearTimeout(to)}
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok)throw new Error((j&&(j.message||j.error))||('HTTP '+r.status));
   return j;
@@ -472,6 +477,11 @@ async function api(action,opts={}){
     return {ok:true,users:normalized};
   }
 
+  if(action==='users_presence'){
+    const rows=await sbReq(`${SB_TABLE}?select=id,last_seen,updated_at&limit=200`).catch(()=>sbReq(`${SB_TABLE}?select=id,updated_at&limit=200`));
+    return {ok:true,users:rows||[]};
+  }
+
   if(action==='heartbeat'){
     const u=sbLoadUser();
     if(!u)return {ok:true};
@@ -594,8 +604,8 @@ async function api(action,opts={}){
     const u=sbLoadUser();
     if(!u)return {ok:true,messages:[]};
     const uid=encodeURIComponent(u.id);
-    const rows=await sbReq(`gelombang_messages?select=*&or=(from_id.eq.${uid},to_id.eq.${uid})&order=created_at.asc&limit=200`);
-    const msgs=(rows||[]).map(m=>({
+    const rows=await sbReq(`gelombang_messages?select=*&or=(from_id.eq.${uid},to_id.eq.${uid})&order=created_at.desc&limit=300`);
+    const msgs=(rows||[]).slice().reverse().map(m=>({
       id:m.id,
       fromId:m.from_id,
       fromName:m.from_name,
@@ -845,6 +855,17 @@ function mergeMessages(incoming){
   MESSAGES=merged;
   return changed;
 }
+function replaceMessages(fresh,startedAt){
+  const old=new Map(MESSAGES.map(m=>[msgKey(m),m]));
+  const merged=(fresh||[]).map(m=>{const p=old.get(msgKey(m));return p?{...m,deliveredAt:m.deliveredAt||p.deliveredAt||null,readAt:m.readAt||p.readAt||null}:m});
+  const have=new Set(merged.map(msgKey));
+  const cut=Math.floor((startedAt||Date.now())/1000)-3;
+  MESSAGES.forEach(m=>{if(!have.has(msgKey(m))&&(m._pending||(m.ts||0)>=cut))merged.push(m)});
+  merged.sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const changed=merged.length!==MESSAGES.length||merged.some((m,i)=>msgSig(m)!==msgSig(MESSAGES[i]));
+  MESSAGES=merged;
+  return changed;
+}
 async function pingPresence(){
   if(!SERVER||!USER)return;
   try{
@@ -909,20 +930,25 @@ async function syncSocial(){
 async function pollMessages(){
   if(!SERVER||!USER||chatPollBusy)return;
   chatPollBusy=true;
+  const startedAt=Date.now();
   try{
-    const prevPresence=USERS.map(u=>`${u.id}:${isUserOnline(u)}:${u.last_seen||u.updated_at||''}`).join('|');
+    const presSig=()=>USERS.map(u=>`${u.id}:${isUserOnline(u)}`).join('|');
+    const prevPresence=presSig();
     const [msgRes,usrRes]=await Promise.all([
       api('messages').catch(()=>null),
-      api('users').catch(()=>null)
+      api(USE_SB?'users_presence':'users').catch(()=>null)
     ]);
     let needRefresh=false;
     if(usrRes&&Array.isArray(usrRes.users)){
-      USERS=usrRes.users;
-      const nextPresence=USERS.map(u=>`${u.id}:${isUserOnline(u)}:${u.last_seen||u.updated_at||''}`).join('|');
-      if(nextPresence!==prevPresence)needRefresh=true;
+      if(USE_SB){
+        const byId=new Map(USERS.map(u=>[String(u.id),u]));let unknown=false;
+        usrRes.users.forEach(p=>{const u=byId.get(String(p.id));if(!u)unknown=true;else{u.last_seen=p.last_seen;u.updated_at=p.updated_at}});
+        if(unknown&&typeof usersLoad==='function')usersLoad(true);
+      }else USERS=usrRes.users;
+      if(presSig()!==prevPresence)needRefresh=true;
     }
     if(msgRes&&Array.isArray(msgRes.messages)){
-      if(mergeMessages(msgRes.messages))needRefresh=true;
+      if(replaceMessages(msgRes.messages,startedAt))needRefresh=true;
       if(MESSAGES.some(m=>String(m.toId)===String(USER.id)&&!m.deliveredAt)){
         api('mark_delivered',{method:'POST'}).catch(()=>{});
       }
@@ -934,9 +960,7 @@ async function pollMessages(){
         }
       }
     }
-    if(needRefresh){
-      refreshChatView(false);
-    }
+    if(needRefresh)refreshChatView(false);
   }catch(e){}finally{
     chatPollBusy=false;
   }

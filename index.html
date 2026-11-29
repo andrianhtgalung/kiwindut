@@ -122,8 +122,12 @@
   function reloadNow(){if(reloading)return;reloading=true;location.reload()}
   // Muat ulang hanya saat lagu tidak sedang diputar; kalau sedang diputar, tunda sampai jeda.
   function reloadWhenIdle(){
-    if(typeof P==='undefined'||!P.playing){reloadNow();return}
-    var t=setInterval(function(){if(!P.playing){clearInterval(t);reloadNow()}},3000);
+    var busy=function(){
+      var a=document.activeElement,typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')&&a.value&&a.value.length>0;
+      return (typeof P!=='undefined'&&P.playing)||typing||!!(document.getElementById('modal-root')||{}).innerHTML;
+    };
+    if(!busy()){reloadNow();return}
+    var t=setInterval(function(){if(!busy()){clearInterval(t);reloadNow()}},4000);
   }
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
@@ -148,7 +152,7 @@
   function poll(){
     if(!navigator.onLine)return;
     signature().then(function(s){
-      if(s.indexOf('x')>=0&&s.split('|').every(function(p){return p==='x'}))return;
+      if(s.split('|').some(function(p){return p==='x'}))return; // satu file gagal diambil (jaringan HP) = abaikan, jangan muat ulang
       if(sig===null){sig=s;return}
       if(s!==sig){sig=s;reloadWhenIdle()}
     });
