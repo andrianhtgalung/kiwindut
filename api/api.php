@@ -10,6 +10,8 @@
  *   GET  users       -> daftar pengguna terdaftar (untuk kirim pesan / berbagi lagu)
  *   GET  state       -> ambil state (likes, playlists, recent, settings) milik pengguna aktif
  *   POST save        -> simpan state milik pengguna aktif
+ *   GET  meta        -> edit nama/foto lagu, artis, album (terlihat semua pengguna)
+ *   POST meta_set    -> ubah/hapus satu edit (kind: song|artist|album, key, n, i) — wajib login
  *   GET  songs       -> daftar lagu unggahan (publik & dibagikan)
  *   POST upload      -> unggah lagu (multipart: file, title, artist, duration, visibility)
  *   POST delete      -> hapus lagu unggahan milik sendiri
@@ -33,6 +35,7 @@ $USERS_FILE = $DATA_DIR . '/users.json';
 $SONGS_FILE = $DATA_DIR . '/songs.json';
 $MSGS_FILE  = $DATA_DIR . '/messages.json';
 $GUEST_STATE= $DATA_DIR . '/state.json';
+$META_FILE  = $DATA_DIR . '/meta.json'; // edit nama/foto lagu, artis, album (dibagi ke semua pengguna)
 
 foreach ([$DATA_DIR, $USERS_DIR, $MUSIC_DIR] as $dir) {
     if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
@@ -185,6 +188,26 @@ switch ($action) {
                 'tracks' => $ids($p['tracks'] ?? []),
             ];
         }
+        // Edit nama & foto (lagu/artis/album): {songs|artists|albums: {kunci: {n: nama, i: data-URL gambar}}}
+        $edits = ['songs' => [], 'artists' => [], 'albums' => []];
+        $editCount = 0;
+        foreach (array_keys($edits) as $grp) {
+            $src = (array)(($in['edits'] ?? [])[$grp] ?? []);
+            foreach ($src as $k => $e) {
+                if ($editCount >= 300) break;
+                if (!is_array($e) || !is_string($k) || $k === '' || strlen($k) > 160) continue;
+                $row = [];
+                if (isset($e['n']) && is_string($e['n'])) {
+                    $n = cleanText($e['n'], 80);
+                    if ($n !== '') $row['n'] = $n;
+                }
+                if (isset($e['i']) && is_string($e['i']) && strlen($e['i']) <= 200000
+                    && preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $e['i'])) {
+                    $row['i'] = $e['i'];
+                }
+                if ($row) { $edits[$grp][$k] = $row; $editCount++; }
+            }
+        }
         $state = [
             'likes'     => $ids($in['likes'] ?? []),
             'playlists' => $playlists,
@@ -197,12 +220,48 @@ switch ($action) {
             'vizMode'   => in_array($in['vizMode'] ?? 'bars', ['bars', 'wave', 'pulse'], true) ? $in['vizMode'] : 'bars',
             'eq'        => array_slice(array_map('floatval', (array)($in['eq'] ?? [0,0,0,0,0])), 0, 5),
             'theme'     => in_array($in['theme'] ?? 'auto', ['auto', 'light', 'dark'], true) ? $in['theme'] : 'auto',
+            'edits'     => $edits,
             'savedAt'   => date('c'),
         ];
         $u = currentUser();
         $file = $u ? userStateFile($u) : $GUEST_STATE;
         writeJson($file, $state);
         respond(['ok' => true, 'savedAt' => $state['savedAt']]);
+    }
+
+    case 'meta': {
+        $m = readJson($META_FILE, []);
+        respond(['ok' => true, 'meta' => [
+            'songs'   => (object)($m['songs'] ?? []),
+            'artists' => (object)($m['artists'] ?? []),
+            'albums'  => (object)($m['albums'] ?? []),
+        ]]);
+    }
+
+    case 'meta_set': {
+        requireMethod('POST');
+        $u = requireAuth();
+        $in = bodyJson();
+        $grp = ['song' => 'songs', 'artist' => 'artists', 'album' => 'albums'][$in['kind'] ?? ''] ?? null;
+        $key = is_string($in['key'] ?? null) ? trim($in['key']) : '';
+        if (!$grp || $key === '' || mb_strlen($key) > 160) fail(400, 'Data tidak valid.');
+        $n = cleanText($in['n'] ?? '', 80);
+        $img = is_string($in['i'] ?? null) ? $in['i'] : '';
+        if ($img !== '' && (strlen($img) > 200000 || !preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $img))) {
+            fail(400, 'Foto tidak valid atau terlalu besar.');
+        }
+        $m = readJson($META_FILE, []);
+        foreach (['songs', 'artists', 'albums'] as $g) if (!isset($m[$g]) || !is_array($m[$g])) $m[$g] = [];
+        if ($n === '' && $img === '') {
+            unset($m[$grp][$key]);
+        } else {
+            $row = ['by' => $u['username'] ?? ''];
+            if ($n !== '') $row['n'] = $n;
+            if ($img !== '') $row['i'] = $img;
+            $m[$grp][$key] = $row;
+        }
+        writeJson($META_FILE, $m);
+        respond(['ok' => true]);
     }
 
     case 'songs': {

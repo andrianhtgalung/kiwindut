@@ -7,7 +7,10 @@ Aplikasi web pemutar musik dengan HTML, CSS, JavaScript, dan PHP (tanpa database
 ```
 kiwify/
 ├── index.html        Halaman utama (struktur tampilan)
-├── css/style.css     Semua gaya tampilan (tema gelap & terang, responsif HP)
+├── css/style.css     Gaya dasar tampilan (responsif HP)
+├── css/calm.css      Skin aktif "Kalem": mode malam & siang
+├── css/edit.css      Gaya modal edit nama/foto + transisi ganti mode
+├── supabase-meta.sql SQL tabel edit bersama (khusus mode Supabase)
 ├── js/app.js         Logika aplikasi: synthesizer musik, pemutar, playlist, antrean, jam
 ├── api/api.php       Backend: simpan playlist/lagu disukai, unggah & hapus lagu
 ├── data/             Dibuat otomatis: state.json (playlist dll) & songs.json (daftar unggahan)
@@ -47,14 +50,29 @@ Status mode terlihat di bagian bawah sidebar.
 - Pintasan keyboard: Spasi, ← →, N, P, L, /, **Ctrl/⌘+K** (pencarian cepat), **F** (mode imersif)
 - Lapisan tampilan (`css/polish.css`, `js/fx.js`): aurora yang mengikuti warna lagu, transisi bertahap, spotlight & tilt 3D, banner Pilihan Hari Ini, chip mood, pencarian cepat, mode imersif dengan visualizer melingkar
 
+## Desain "Kalem" — mode siang & malam
+- Palet lembut: **malam** = arang kebiruan + putih hangat + hijau sage; **siang** = krem kertas + teks arang + sage tua. Tanpa langit animasi atau efek neon.
+- Tombol matahari/bulan di bilah atas mengganti mode. Pilihan tersimpan di state dan `localStorage` (`kiwify.theme`).
+- Warna ada di `css/calm.css` (ubah `--accent` / `--accent2` untuk mengganti warna utama). Mode diatur lewat `data-theme="light|dark"` pada `<html>`.
+
+## Edit nama & foto (lagu, artis, album) — terlihat semua pengguna
+- **Lagu**: menu ⋯ pada baris lagu → *Edit nama & foto*, atau ikon pensil di panel "Sedang diputar". **Album / Artis**: ikon pensil di halamannya.
+- Harus login untuk mengedit. Perubahan disimpan di server dan dilihat semua pengguna (termasuk tamu); tampilan pengguna lain diperbarui otomatis tiap ±20 detik.
+- Mode PHP: disimpan di `data/meta.json` (API `meta` dan `meta_set`).
+- Mode Supabase: jalankan sekali `supabase-meta.sql` di SQL Editor Supabase (membuat tabel `kiwify_meta`).
+- Tanpa server (offline): perubahan hanya tersimpan di browser.
+- File lagu asli tidak diubah. Mengganti nama artis/album berlaku ke semua lagunya; "Pakai foto bawaan" mengembalikan sampul otomatis.
+
 ## API (`api/api.php?action=...`)
 
 | Aksi     | Metode | Keterangan                                              |
 |----------|--------|---------------------------------------------------------|
 | `ping`   | GET    | Cek server hidup                                        |
 | `state`  | GET    | Ambil playlist, lagu disukai, riwayat, pengaturan       |
-| `save`   | POST   | Simpan state (body JSON)                                |
+| `save`   | POST   | Simpan state (body JSON; termasuk `theme`)            |
 | `songs`  | GET    | Daftar lagu unggahan                                    |
+| `meta`   | GET    | Edit nama/foto lagu, artis, album (semua pengguna)      |
+| `meta_set` | POST | Ubah/hapus satu edit (wajib login)                      |
 | `upload` | POST   | Unggah lagu (multipart: `file`, `title`, `artist`, `duration`) |
 | `delete` | POST   | Hapus lagu unggahan (body JSON `{"id":"..."}`)          |
 

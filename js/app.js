@@ -34,6 +34,7 @@ const I={
   send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
   share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>'
 };
+I.image='<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18 5-5 4 4 3-3 5 5"/>';
 I.pet='<circle cx="12" cy="12" r="8"/><path d="M12 12a1.5 1.5 0 0 1 3 0a3 3 0 0 1-6 0a4.5 4.5 0 0 1 9 0"/>';
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -77,14 +78,40 @@ CATALOG.forEach(([artist,album,genre,titles])=>{
 let LOCAL=[];
 const get=id=>BY.get(id);
 let ALBUMS=[],ARTISTS=[];
+/* ---- Edit nama & foto (lagu, artis, album): disimpan sebagai "override" per pengguna ---- */
+function normEdits(d){
+  const out={songs:{},artists:{},albums:{}};
+  if(!d||typeof d!=='object')return out;
+  ['songs','artists','albums'].forEach(k=>{
+    const src=d[k];if(!src||typeof src!=='object')return;
+    Object.keys(src).forEach(id=>{
+      const e=src[id];if(!e||typeof e!=='object')return;
+      const o={};
+      if(typeof e.n==='string'&&e.n.trim())o.n=e.n.trim().slice(0,80);
+      if(typeof e.i==='string'&&e.i.startsWith('data:image/'))o.i=e.i;
+      if(o.n||o.i)out[k][id]=o;
+    });
+  });
+  return out;
+}
+function applyEdits(){
+  const E=S.edits;
+  LOCAL.forEach(t=>{
+    if(!t.o)t.o={title:t.title,artist:t.artist,album:t.album};
+    t.title=(E.songs[t.id]&&E.songs[t.id].n)||t.o.title;
+    t.artist=(E.artists[t.o.artist]&&E.artists[t.o.artist].n)||t.o.artist;
+    t.album=(E.albums[t.o.album]&&E.albums[t.o.album].n)||t.o.album;
+  });
+}
 function rebuildCatalog(){
+  applyEdits();
   const al=new Map(),ar=new Map();
   LOCAL.forEach(t=>{
     const an=t.album||'Unggahan';
-    if(!al.has(an))al.set(an,{name:an,artist:t.uploader||t.artist,genre:'Unggahan',hue:t.hue,style:1,ids:[]});
+    if(!al.has(an))al.set(an,{name:an,key:t.o.album,artist:t.uploader||t.artist,genre:'Unggahan',hue:t.hue,style:1,ids:[]});
     al.get(an).ids.push(t.id);
     const rn=t.artist||'File lokal';
-    if(!ar.has(rn))ar.set(rn,{name:rn,genre:'Unggahan',hue:t.hue,style:1,ids:[]});
+    if(!ar.has(rn))ar.set(rn,{name:rn,key:t.o.artist,genre:'Unggahan',hue:t.hue,style:1,ids:[]});
     ar.get(rn).ids.push(t.id);
   });
   ALBUMS=[...al.values()];ARTISTS=[...ar.values()];
@@ -130,9 +157,12 @@ function mosaic(key,tracks){
   tracks.slice(0,4).forEach((t,i)=>{x.save();x.translate((i%2)*110,Math.floor(i/2)*110);paint(x,t.local?'u:'+t.id:'al:'+t.album,t.hue,t.style,110);x.restore()});
   const u=blobUrl(c.toDataURL('image/jpeg',.8));COV.set(key,u);return u;
 }
-const tCover=t=>t.local?cover('u:'+t.id,t.hue,1):cover('al:'+t.album,t.hue,t.style);
-const alCover=a=>cover('al:'+a.name,a.hue,a.style);
-const arCover=a=>cover('ar:'+a.name,(a.hue+180)%360,a.style);
+const tBase=t=>t.local?cover('u:'+t.id,t.hue,1):cover('al:'+t.album,t.hue,t.style);
+const alBase=a=>cover('al:'+(a.key||a.name),a.hue,a.style);
+const arBase=a=>cover('ar:'+(a.key||a.name),(a.hue+180)%360,a.style);
+const tCover=t=>(S.edits.songs[t.id]&&S.edits.songs[t.id].i)||tBase(t);
+const alCover=a=>(S.edits.albums[a.key]&&S.edits.albums[a.key].i)||alBase(a);
+const arCover=a=>(S.edits.artists[a.key]&&S.edits.artists[a.key].i)||arBase(a);
 function plCover(p){const ts=p.tracks.map(get).filter(Boolean);
   if(ts.length>=4)return mosaic('pl:'+p.id+':'+p.tracks.slice(0,4).join(),ts);
   if(ts.length)return tCover(ts[0]);return cover('ple:'+p.id,hash(p.id)%360,1)}
@@ -258,7 +288,7 @@ const E={track:null,offset:0,playing:false,bus:null,src:null,timer:null,startTim
 
 /* ============ state, auth & social ============ */
 const KEY='kiwify.v1';
-const S={likes:new Set(),playlists:[],recent:[],volume:.75,muted:false,shuffle:false,repeat:'off',panel:true,vizMode:'bars',eq:[0,0,0,0,0],theme:'auto'};
+const S={likes:new Set(),playlists:[],recent:[],volume:.75,muted:false,shuffle:false,repeat:'off',panel:true,vizMode:'bars',eq:[0,0,0,0,0],theme:(()=>{try{return localStorage.getItem('kiwify.theme')==='light'?'light':'dark'}catch(e){return 'dark'}})(),edits:{songs:{},artists:{},albums:{}}};
 const API='api/api.php';
 const SB_URL='https://sunygyjszqfxcwkatqdn.supabase.co';
 const SB_KEY='sb_publishable_fPDEu2gae27T40AvFBtRxw_XvGQe53w';
@@ -647,20 +677,26 @@ function addServerSong(s){
 }
 function readLocal(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 function applyState(d){
-  S.likes=new Set();S.playlists=[];S.recent=[];
+  S.likes=new Set();S.playlists=[];S.recent=[];if(!SERVER)S.edits=normEdits(d&&d.edits);
   if(d){S.likes=new Set((d.likes||[]).filter(get));S.playlists=(d.playlists||[]).filter(p=>p.id!=='pfokus'&&p.id!=='pmalam').map(p=>({...p,tracks:p.tracks.filter(get)}));
     S.recent=(d.recent||[]).filter(get);['volume','muted','shuffle','repeat','panel','vizMode','eq','theme'].forEach(k=>{if(k in d)S[k]=d[k]})}
   else{S.playlists=[]}
   if(!Array.isArray(S.eq)||S.eq.length!==5)S.eq=[0,0,0,0,0];
   if(window.innerWidth<=1100)S.panel=false;
-  applyTheme();
+  applyTheme();rebuildCatalog();
+}
+function editsForSave(){
+  if(SERVER)return {songs:{},artists:{},albums:{}}; // dengan server: disimpan bersama lewat metaPush
+  const E=S.edits,songs={};
+  Object.keys(E.songs).forEach(id=>{if(!id.startsWith('u'))songs[id]=E.songs[id]});
+  return {songs,artists:E.artists,albums:E.albums};
 }
 let saveT;
 function save(){
   const keep=i=>!i.startsWith('u');
   const d={likes:[...S.likes].filter(keep),playlists:S.playlists.map(p=>({...p,tracks:p.tracks.filter(keep)})),recent:S.recent.filter(keep),
-    volume:S.volume,muted:S.muted,shuffle:S.shuffle,repeat:S.repeat,panel:S.panel,vizMode:S.vizMode,eq:S.eq,theme:S.theme};
-  if(!USER){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+    volume:S.volume,muted:S.muted,shuffle:S.shuffle,repeat:S.repeat,panel:S.panel,vizMode:S.vizMode,eq:S.eq,theme:S.theme,edits:editsForSave()};
+  if(!USER){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){toast('Penyimpanan browser penuh, perubahan foto mungkin tidak tersimpan')}}
   if(SERVER){clearTimeout(saveT);saveT=setTimeout(()=>{
     api('save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).catch(err=>toast('Gagal menyimpan ke server: '+err.message))},400)}
 }
@@ -929,15 +965,21 @@ function stopChatPolling(){
 function applyDynamicAccent(t){
   const root=document.documentElement;
   if(!t){root.style.removeProperty('--accent');root.style.removeProperty('--accent-text');return}
-  const isLight=root.dataset.theme==='light'||(!root.dataset.theme&&matchMedia('(prefers-color-scheme: light)').matches);
+  const isLight=root.dataset.theme==='light';
   root.style.setProperty('--accent',`hsl(${t.hue} 85% ${isLight?'52%':'62%'})`);
   root.style.setProperty('--accent-text',`hsl(${t.hue} 80% ${isLight?'36%':'68%'})`);
 }
+const isDay=()=>S.theme==='light';
 function applyTheme(){
   const root=document.documentElement;
-  if(S.theme==='light'||S.theme==='dark')root.dataset.theme=S.theme;
-  else root.removeAttribute('data-theme');
-  const btn=$('#btn-theme');if(btn)btn.innerHTML=ic(S.theme==='light'?'sun':'moon');
+  const day=isDay();
+  root.dataset.theme=day?'light':'dark';
+  try{localStorage.setItem('kiwify.theme',day?'light':'dark')}catch(e){}
+  const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',day?'#f3f0ea':'#15181d');
+  const btn=$('#btn-theme');
+  if(btn){btn.innerHTML=ic(day?'sun':'moon');
+    const lbl=day?'Mode siang aktif — ketuk untuk mode malam':'Mode malam aktif — ketuk untuk mode siang';
+    btn.title=lbl;btn.setAttribute('aria-label',lbl);btn.setAttribute('aria-pressed',day?'false':'true')}
   applyDynamicAccent(get(P.cur));
 }
 let sleepEnd=0,sleepTimer=null;
@@ -1076,9 +1118,11 @@ function vCollection(v){
     extra=`<button class="icon-btn" data-act="plmenu" data-pl="${p.id}" aria-label="Opsi playlist">${ic('more','lg')}</button>`;
     empty=`<div class="empty"><b>Playlist ini masih kosong</b><span>Buka menu ⋯ di lagu mana pun, lalu pilih “Tambahkan ke playlist”.</span><button class="pill-btn" data-act="go" data-go="search">Cari lagu</button></div>`}
   else if(v.type==='album'){const a=ALBUMS.find(a=>a.name===v.arg);if(!a)return '';
-    h=hero({hue:a.hue,img:alCover(a),eyebrow:'Album',title:a.name,meta:metaLine(ids,esc(a.artist))})}
+    h=hero({hue:a.hue,img:alCover(a),eyebrow:'Album',title:a.name,meta:metaLine(ids,esc(a.artist))});
+    extra=`<button class="icon-btn" data-act="editalbum" data-key="${esc(a.key)}" title="Edit nama &amp; foto album" aria-label="Edit nama dan foto album">${ic('edit','lg')}</button>`}
   else if(v.type==='artist'){const a=ARTISTS.find(a=>a.name===v.arg);if(!a)return '';
-    h=hero({hue:(a.hue+180)%360,img:arCover(a),circle:true,eyebrow:'Artis',title:a.name,meta:metaLine(ids,'Artis')})}
+    h=hero({hue:(a.hue+180)%360,img:arCover(a),circle:true,eyebrow:'Artis',title:a.name,meta:metaLine(ids,'Artis')});
+    extra=`<button class="icon-btn" data-act="editartist" data-key="${esc(a.key)}" title="Edit nama &amp; foto artis" aria-label="Edit nama dan foto artis">${ic('edit','lg')}</button>`}
   else if(v.type==='genre'&&GENRES[v.arg]){const G=GENRES[v.arg];h=hero({hue:G.hue,img:cover('mix:'+v.arg,G.hue,G.style),eyebrow:'Mix',title:v.arg+' Mix',desc:G.blurb+'.',meta:metaLine(ids,'Kiwify')})}
   else if(v.type==='local'){h=hero({hue:200,img:cover('local-hero',200,1),eyebrow:'Komunitas & Lokal',title:'Unggahan Pengguna',desc:SERVER?'Lagu yang diunggah oleh pengguna terdaftar akan tersimpan di server dan bisa didengarkan maupun dibagikan antar pengguna.':'Mode tanpa server: file hanya ada selama halaman terbuka.',meta:metaLine(ids,'Komunitas')});
     extra=`<button class="ghost-btn" style="width:auto" data-act="upload">${ic('upload','sm')} Unggah Lagu</button>`;
@@ -1292,6 +1336,7 @@ function renderPanel(){
 
   b.innerHTML=`<img class="np-cv" src="${tCover(t)}" alt="Sampul ${esc(t.album)}">
   <div class="np-title"><div><b>${esc(t.title)}</b>${t.local?`<span style="color:var(--muted)">${esc(t.artist)}</span>`:`<a data-act="go" data-go="artist:${esc(t.artist)}">${esc(t.artist)}</a>`}</div>
+    <button class="icon-btn" data-act="editsong" data-id="${t.id}" title="Edit nama &amp; foto lagu" aria-label="Edit nama dan foto lagu">${ic('edit')}</button>
     <button class="icon-btn" data-act="sharesong" data-id="${t.id}" title="Kirim lagu ke pengguna" aria-label="Kirim lagu">${ic('share')}</button>
     <button class="icon-btn${lk?' liked':''}" data-act="like" data-id="${t.id}" aria-label="Sukai">${ic('heart','lg')}</button></div>
   <div class="facts">${facts.map(f=>`<span>${esc(f)}</span>`).join('')}</div>
@@ -1404,6 +1449,7 @@ function trackMenu(btn){const id=btn.dataset.id,pl=btn.dataset.pl;const t=get(id
   openMenu(btn,`<button data-act="qnext" data-id="${id}">${ic('next2','sm')} Putar berikutnya</button>
   <button data-act="qadd" data-id="${id}">${ic('queue','sm')} Tambahkan ke antrean</button>
   <button data-act="sharesong" data-id="${id}">${ic('share','sm')} Kirim ke pengguna…</button>
+  <button data-act="editsong" data-id="${id}">${ic('edit','sm')} Edit nama & foto</button>
   <button data-act="like" data-id="${id}">${ic('heart','sm')} ${S.likes.has(id)?'Hapus dari Lagu yang disukai':'Simpan ke Lagu yang disukai'}</button>
   ${pl?`<button class="danger" data-act="plremove" data-id="${id}" data-pl="${esc(pl)}">${ic('trash','sm')} Hapus dari playlist ini</button>`:''}
   <hr><div class="mh">Tambahkan ke playlist</div>
@@ -1422,7 +1468,7 @@ function modal({title,body,ok,danger,onOk}){
   (root.querySelector('input')||root.querySelector('[type=submit]')).focus();
 }
 
-function compressProfileImage(file){
+function compressProfileImage(file,size=220,quality=0.82){
   return new Promise((resolve,reject)=>{
     if(!file||!file.type.startsWith('image/')){reject(new Error('Pilih file gambar (JPG, PNG, atau WebP).'));return}
     const reader=new FileReader();
@@ -1431,7 +1477,6 @@ function compressProfileImage(file){
       const img=new Image();
       img.onerror=()=>reject(new Error('Format gambar tidak valid.'));
       img.onload=()=>{
-        const size=220;
         const c=document.createElement('canvas');
         c.width=size;c.height=size;
         const ctx=c.getContext('2d');
@@ -1439,7 +1484,7 @@ function compressProfileImage(file){
         const sx=(img.width-minSide)/2;
         const sy=(img.height-minSide)/2;
         ctx.drawImage(img,sx,sy,minSide,minSide,0,0,size,size);
-        resolve(c.toDataURL('image/jpeg',0.82));
+        resolve(c.toDataURL('image/jpeg',quality));
       };
       img.src=ev.target.result;
     };
@@ -1592,6 +1637,92 @@ function playlistForm(p,addId){
       save();refresh()}});
   setTimeout(()=>{const i=$('#pl-name');i&&i.select()},0);
 }
+/* ============ edit bersama: terlihat oleh semua pengguna ============ */
+const SB_META='kiwify_meta',META_KIND={songs:'song',artists:'artist',albums:'album'};
+let metaSig='';
+async function metaFetch(){
+  if(USE_SB){
+    const rows=await sbReq(`${SB_META}?select=kind,key,name,image&limit=2000`);
+    const out={songs:{},artists:{},albums:{}};
+    (rows||[]).forEach(r=>{const g={song:'songs',artist:'artists',album:'albums'}[r.kind];if(!g)return;
+      const e={};if(r.name)e.n=r.name;if(r.image)e.i=r.image;if(e.n||e.i)out[g][r.key]=e});
+    return normEdits(out);
+  }
+  const r=await fetch(API+'?action=meta',{cache:'no-store'});const d=await r.json();
+  if(!r.ok||!d||d.ok===false)throw new Error(d&&d.error||'Server error '+r.status);
+  return normEdits(d.meta);
+}
+async function metaLoad(live){
+  if(!SERVER)return;
+  try{
+    const m=await metaFetch();const sig=JSON.stringify(m);
+    if(sig===metaSig)return;
+    metaSig=sig;S.edits=m;rebuildCatalog();
+    if(live&&!$('#modal-root').innerHTML)refresh();
+  }catch(e){}
+}
+async function metaPush(group,key,e){
+  const kind=META_KIND[group];
+  if(USE_SB){
+    const id=kind+':'+key;
+    if(!e)return sbReq(`${SB_META}?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:{'Prefer':'return=minimal'}});
+    return sbReq(`${SB_META}?on_conflict=id`,{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify({id,kind,key,name:e.n||null,image:e.i||null,updated_by:USER?USER.username:'',updated_at:new Date().toISOString()})});
+  }
+  const r=await fetch(API+'?action=meta_set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,key,n:e&&e.n||'',i:e&&e.i||''})});
+  let d=null;try{d=await r.json()}catch(x){}
+  if(!r.ok||(d&&d.ok===false))throw new Error(d&&d.error||'Server error '+r.status);
+}
+
+/* ============ edit nama & foto ============ */
+function openEditModal(kind,key){
+  if(SERVER&&!USER){toast('Masuk dulu untuk mengedit. Perubahan akan terlihat oleh semua pengguna.');openAuthModal();return}
+  const cfg={
+    song:{store:'songs',label:'lagu',get:()=>{const t=get(key);return t&&{name:t.title,orig:t.o?t.o.title:t.title,base:tBase(t),cur:tCover(t)}}},
+    album:{store:'albums',label:'album',get:()=>{const a=ALBUMS.find(x=>x.key===key);return a&&{name:a.name,orig:key,base:alBase(a),cur:alCover(a)}}},
+    artist:{store:'artists',label:'artis',get:()=>{const a=ARTISTS.find(x=>x.key===key);return a&&{name:a.name,orig:key,base:arBase(a),cur:arCover(a)}}}
+  }[kind];
+  const info=cfg&&cfg.get();
+  if(!info){toast('Data tidak ditemukan');return}
+  let pend; // undefined = foto tidak diubah, null = kembali ke foto bawaan, string = foto baru
+  modal({title:`Edit ${cfg.label}`,ok:'Simpan',
+    body:`<div class="ed-photo${kind==='artist'?' circle':''}"><img id="ed-prev" src="${info.cur}" alt="Pratinjau foto">
+      <div class="ed-btns"><button type="button" class="ghost-btn" id="ed-pick">${ic('image','sm')} Pilih foto…</button><button type="button" class="btn-plain" id="ed-reset">Pakai foto bawaan</button></div></div>
+      <label>Nama ${cfg.label}<input id="ed-name" maxlength="80" required value="${esc(info.name)}"></label>
+      <p class="ed-note">${SERVER?'Perubahan ini akan terlihat oleh semua pengguna.':'Mode offline: perubahan hanya tersimpan di browser ini.'} File lagu aslinya tidak diubah.</p>
+      <input type="file" id="ed-file" accept="image/*" hidden>`,
+    onOk:r=>{
+      const name=r.querySelector('#ed-name').value.trim();
+      if(!name){r.querySelector('#ed-name').focus();return false}
+      const bag=S.edits[cfg.store];const e={...(bag[key]||{})};
+      if(name===info.orig)delete e.n;else e.n=name;
+      if(pend===null)delete e.i;else if(typeof pend==='string')e.i=pend;
+      if(e.n||e.i)bag[key]=e;else delete bag[key];
+      const oldName=info.name;
+      rebuildCatalog();
+      if(kind!=='song'&&name!==oldName){
+        const nn=name,oo=oldName;
+        if(view.type===kind&&view.arg===oo)view.arg=nn;
+        hist.forEach(h=>{if(h.type===kind&&h.arg===oo)h.arg=nn});
+        if(P.ctxKey===kind+':'+oo)P.ctxKey=kind+':'+nn;
+      }
+      const label=cfg.label[0].toUpperCase()+cfg.label.slice(1);
+      save();refresh();
+      if(SERVER){
+        metaPush(cfg.store,key,bag[key]||null)
+          .then(()=>{metaSig=JSON.stringify(normEdits(S.edits));toast(`${label} diperbarui untuk semua pengguna`)})
+          .catch(err=>{toast('Gagal menyimpan: '+err.message+(USE_SB?' (tabel '+SB_META+' sudah dibuat? lihat supabase-meta.sql)':''));metaLoad(true)});
+      }else toast(`${label} diperbarui`);
+    }});
+  const root=$('#modal-root'),prev=root.querySelector('#ed-prev'),file=root.querySelector('#ed-file');
+  root.querySelector('#ed-pick').onclick=()=>file.click();
+  root.querySelector('#ed-reset').onclick=()=>{pend=null;prev.src=info.base};
+  file.onchange=async()=>{
+    const f=file.files[0];if(!f)return;
+    try{pend=await compressProfileImage(f,320,0.8);prev.src=pend}catch(err){toast(err.message||'Gagal memuat foto')}
+    file.value='';
+  };
+}
 let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2500)}
 
 /* ============ uploads ============ */
@@ -1641,6 +1772,9 @@ document.addEventListener('click',e=>{
     case 'back':back();break;
     case 'auth':openAuthModal();break;
     case 'sharesong':e.stopPropagation();openShareSongModal(el.dataset.id);break;
+    case 'editsong':e.stopPropagation();openEditModal('song',el.dataset.id);break;
+    case 'editalbum':e.stopPropagation();openEditModal('album',el.dataset.key);break;
+    case 'editartist':e.stopPropagation();openEditModal('artist',el.dataset.key);break;
     case 'chatwith':CHAT_WITH=el.dataset.uid;markThreadRead(CHAT_WITH);renderMain(false);break;
     case 'viewprofile':e.stopPropagation();viewPeerProfileModal(el.dataset.uid);break;
     case 'refreshchat':syncSocial().then(()=>{renderMain(false);toast('Pesan diperbarui')});break;
@@ -1687,7 +1821,9 @@ document.addEventListener('click',e=>{
     case 'jump':{if(el.dataset.q!=null){const id=P.queue.splice(+el.dataset.q,1)[0];startTrack(id)}else{P.pos=+el.dataset.s;startTrack(P.seq[P.pos])}break}
     case 'vizmode':{const modes=['bars','wave','pulse'];S.vizMode=modes[(modes.indexOf(S.vizMode)+1)%modes.length];save();renderPanel();break}
     case 'eqpreset':{const vals=EQ_PRESETS[el.dataset.preset];if(vals){S.eq=[...vals];ensureCtx();applyEQ();save();renderPanel()}break}
-    case 'theme':{S.theme=S.theme==='light'?'dark':'light';applyTheme();save();break}
+    case 'theme':{S.theme=isDay()?'dark':'light';
+      const r=document.documentElement;r.classList.add('theme-anim');setTimeout(()=>r.classList.remove('theme-anim'),600);
+      applyTheme();save();toast(isDay()?'Mode siang':'Mode malam');break}
     case 'sleep':{openMenu(el,`<div class="mh">Timer tidur</div>
       <button data-act="setsleep" data-min="15">15 menit</button>
       <button data-act="setsleep" data-min="30">30 menit</button>
@@ -1736,7 +1872,7 @@ $('#btn-upload').innerHTML=ic('upload','sm')+' Unggah lagu sendiri';
 $('#btn-back').innerHTML=ic('back');
 $('#btn-msg').innerHTML=ic('msg');
 $('#btn-sleep').innerHTML=ic('timer');
-$('#btn-theme').innerHTML=ic('moon');
+applyTheme();
 $('#btn-panel-top').innerHTML=ic('panel');
 $('#btn-panel-close').innerHTML=ic('close');
 $('#pb-panel').innerHTML=ic('queue');
@@ -1755,9 +1891,10 @@ clockTick();
     try{d=(await api('state')).state}catch(e){}
     if(USER)startChatPolling();
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SERVER&&USER)pollMessages()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SERVER){metaLoad(true);if(USER)pollMessages()}});
   if(!d&&!USER)d=readLocal();
   applyState(d);
+  if(SERVER){await metaLoad();setInterval(()=>{if(!document.hidden)metaLoad(true)},20000)}
   if(SERVER&&!d)save();
   const st=$('#srv-status');st.textContent=SERVER?'● Tersimpan di server PHP':'● Mode offline (tanpa PHP)';st.classList.toggle('on',SERVER);
   P.cur=S.recent.find(get)||null;

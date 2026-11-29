@@ -1,0 +1,19 @@
+/* Kiwify — gaya untuk modal edit nama & foto, serta transisi pergantian mode siang/malam */
+.ed-photo{display:flex;align-items:center;gap:18px}
+.ed-photo img{width:112px;height:112px;flex:none;border-radius:14px;object-fit:cover;border:1px solid var(--line-strong);box-shadow:var(--shadow-soft);background:var(--raise-solid)}
+.ed-photo.circle img{border-radius:50%}
+.ed-btns{display:grid;gap:6px;justify-items:start;min-width:0}
+.ed-btns .ghost-btn{width:auto;padding:9px 16px;display:inline-flex;align-items:center;gap:8px}
+.ed-btns .btn-plain{padding:6px 10px;font-size:13px}
+.ed-note{font-size:12px}
+@media (max-width:420px){.ed-photo{flex-direction:column;align-items:flex-start}}
+
+/* transisi halus saat mode diganti (dipasang sebentar oleh JS) */
+.theme-anim,.theme-anim *,.theme-anim *::before,.theme-anim *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,box-shadow .45s ease!important}
+
+/* Topbar: tombol bulat tidak boleh menyusut (sebelumnya jadi ~22px saat layar < 1400px sehingga tombol tema sulit diketuk) */
+.topbar{container-type:inline-size}
+.topbar .round,.topbar .user-pill,.topbar .fx-k{flex:none}
+.topbar .clock{flex:0 1 auto;min-width:0}
+@container (max-width:860px){.topbar .clock small{display:none}}
+@container (max-width:640px){.topbar .fx-k{display:none}}

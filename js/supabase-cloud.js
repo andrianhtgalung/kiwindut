@@ -231,7 +231,8 @@
           panel: S.panel,
           vizMode: S.vizMode,
           eq: S.eq,
-          theme: S.theme
+          theme: S.theme,
+          edits: typeof editsForSave === "function" ? editsForSave() : S.edits
         };
         writeCloudCache(payload);
         clearTimeout(window.__sbSaveTimer);

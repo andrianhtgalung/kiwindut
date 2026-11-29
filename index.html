@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kiwify</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('kiwify.theme')==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#050b24">
+<meta name="theme-color" content="#15181d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,7 +26,8 @@
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/polish.css">
 <link rel="stylesheet" href="css/skin.css">
-<link rel="stylesheet" href="css/starry.css">
+<link rel="stylesheet" href="css/calm.css">
+<link rel="stylesheet" href="css/edit.css">
 </head>
 <body>
 <div class="app with-panel" id="app">
@@ -45,7 +47,7 @@
       <button class="round" id="btn-refresh" aria-label="Segarkan aplikasi" title="Segarkan aplikasi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></button>
       <button class="round" data-act="go" data-go="messages" id="btn-msg" aria-label="Pesan & Berbagi Lagu" title="Pesan & Berbagi Lagu"></button>
       <button class="round" data-act="sleep" id="btn-sleep" aria-label="Timer tidur" title="Timer tidur"></button>
-      <button class="round" data-act="theme" id="btn-theme" aria-label="Ganti tema" title="Ganti tema"></button>
+      <button class="round" data-act="theme" id="btn-theme" aria-label="Ganti mode siang atau malam" title="Ganti mode siang / malam"></button>
       <button class="user-pill" data-act="auth" id="btn-auth" title="Akun pengguna">Masuk</button>
       <button class="round" data-act="togglepanel" id="btn-panel-top" aria-label="Panel sedang diputar" title="Sedang diputar"></button>
     </div>
@@ -84,7 +86,6 @@
 <script src="js/app.js"></script>
 <script src="js/pet.js"></script>
 <script src="js/fx.js"></script>
-<script src="js/starry.js"></script>
 <script>
 (function(){
   const mark = document.getElementById('brand-mark');

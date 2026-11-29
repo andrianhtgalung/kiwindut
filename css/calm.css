@@ -1,0 +1,96 @@
+/* Kiwify — skin "Kalem": palet lembut & tenang, dua mode (malam / siang).
+   Dimuat paling akhir (menggantikan skin.css/starry.css). Mode lewat <html data-theme="dark|light">.
+   Ubah --accent / --accent2 untuk mengganti warna utama. */
+
+/* ===== Malam: arang kebiruan, putih hangat, aksen hijau sage ===== */
+:root,:root[data-theme="dark"]{
+  color-scheme:dark;
+  --f-display:"Playfair Display",Georgia,serif;--f-body:"Figtree",system-ui,sans-serif;
+  --bg:#15181d;--surface:rgba(27,32,39,.9);--surface-solid:#1b2027;--raise:rgba(36,42,51,.85);--raise-solid:#242a33;--hover:rgba(52,60,72,.85);
+  --line:rgba(235,230,220,.08);--line-strong:rgba(235,230,220,.16);
+  --fg:#e7e3da;--muted:#98a0aa;
+  --accent:#a8c3b0;--accent-ink:#15211a;--accent-text:#bcd4c4;--accent2:#92a9bc;
+  --grad:linear-gradient(135deg,#b7cfbf,#97b6a3);--danger:#e08a82;
+  --shadow:0 18px 44px rgba(0,0,0,.4);--shadow-soft:0 8px 24px rgba(0,0,0,.25);--scrim:rgba(8,10,13,.66);
+  --glow:none;
+}
+/* ===== Siang: kertas krem lembut, teks arang, aksen sage tua ===== */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f3f0ea;--surface:rgba(251,249,245,.92);--surface-solid:#fbf9f5;--raise:rgba(237,233,225,.9);--raise-solid:#ece8e0;--hover:rgba(224,219,208,.95);
+  --line:rgba(45,40,30,.09);--line-strong:rgba(45,40,30,.18);
+  --fg:#2b2e33;--muted:#6c7178;
+  --accent:#7a9c87;--accent-ink:#10201a;--accent-text:#47695a;--accent2:#6d8aa3;
+  --grad:linear-gradient(135deg,#a9c6b3,#86a894);--danger:#b5473c;
+  --shadow:0 18px 40px rgba(60,50,30,.14);--shadow-soft:0 8px 22px rgba(60,50,30,.09);--scrim:rgba(40,35,25,.38);
+  --glow:none;
+}
+html{background:var(--bg)}
+body{background:var(--bg)!important;
+  background-image:radial-gradient(900px 520px at 8% -10%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 65%),
+  radial-gradient(800px 500px at 100% 0%,color-mix(in srgb,var(--accent2) 8%,transparent),transparent 65%)!important}
+::selection{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.fx-aurora{display:none!important}
+
+/* Panel */
+.side,.main,.panel,.player,.menu,.modal{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:20px;box-shadow:var(--shadow-soft);-webkit-backdrop-filter:none;backdrop-filter:none}
+.player{border-radius:22px}
+.menu,.modal{box-shadow:var(--shadow)}
+.main{transition:none}
+.topbar{background:linear-gradient(180deg,var(--surface-solid),color-mix(in srgb,var(--surface-solid) 0%,transparent))!important}
+.player::before{display:none}
+
+/* Tipografi: tenang, tanpa teks gradien */
+.brand,.greet{background:none!important;-webkit-text-fill-color:currentColor!important;color:var(--fg)!important;filter:none!important;font-family:var(--f-display)!important;font-style:normal;font-weight:600}
+.greet{font-size:clamp(30px,4.2vw,46px)}
+.sec-head h2,.hero h1,h1{font-family:var(--f-display);font-style:normal;font-weight:600;text-shadow:none}
+.sec-head h2::before{content:"";width:4px;height:18px;border-radius:3px;background:var(--accent);box-shadow:none;filter:none}
+.eyebrow,.lib-head{color:var(--accent-text)!important;-webkit-text-fill-color:var(--accent-text);background:none!important;letter-spacing:.12em}
+#clock-t,.clock .t,.clock b{color:var(--accent-text);text-shadow:none;-webkit-text-fill-color:var(--accent-text);background:none!important}
+
+/* Navigasi */
+.nav button.on,.lib-item.on{background:color-mix(in srgb,var(--accent) 16%,transparent)!important;box-shadow:none!important;color:var(--fg)}
+.nav button.on .ic{color:var(--accent-text)}
+.nav button:hover,.lib-item:hover{background:var(--raise)}
+
+/* Tombol */
+.play-fab,.pp,.pill-btn,.user-pill:not(.logged),.eq-presets button.on,.auth-tabs button.on,.pet-tabs button.on,.chat-avatar,.prof-av-large{background:var(--grad)!important;color:var(--accent-ink)!important;border:0!important;box-shadow:none!important}
+.play-fab,.pp{box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 70%,transparent)!important}
+.pp:hover,.pill-btn:hover,.play-fab:hover{filter:brightness(1.05);transform:scale(1.04)}
+.ghost-btn,.icon-btn,.user-pill.logged,.round{background:var(--raise);border:1px solid var(--line)!important;box-shadow:none}
+.ghost-btn:hover,.icon-btn:hover,.icon-btn.on,.round:hover:not(:disabled){border-color:var(--accent)!important;color:var(--accent-text)}
+.icon-btn.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.r-like.liked,.r-like.liked .ic{color:#d98a7c}
+.user-pill.logged .user-dot{background:var(--accent);box-shadow:none}
+
+/* Kartu */
+.card,.qt,.top-card{background:var(--raise)!important;border:1px solid var(--line)!important;border-radius:16px;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+.card:hover,.qt:hover,.top-card:hover{transform:translateY(-2px);border-color:var(--line-strong)!important;box-shadow:var(--shadow-soft)}
+.card::after,.qt::after,.top-card::after,.fx-feature::after{display:none}
+.cv img,.card img{box-shadow:0 8px 20px -8px rgba(0,0,0,.35)}
+.fx-feature{background:var(--raise)!important;border:1px solid var(--line)!important;border-radius:20px;-webkit-backdrop-filter:none;backdrop-filter:none}
+.hero{background:linear-gradient(180deg,hsl(var(--h) 22% 50%/.2),transparent 85%)}
+.empty{background:var(--raise);border:1px dashed var(--line-strong);border-radius:16px}
+.mini-liked,.liked-cover{background:linear-gradient(135deg,var(--accent),var(--accent2))!important}
+.fx-bars i,.eq i{background:var(--accent);box-shadow:none}
+.fx-chips button:hover{border-color:var(--accent);color:var(--accent-text);box-shadow:none}
+
+/* Daftar lagu */
+.row:hover{background:var(--raise)}
+.row.on{background:color-mix(in srgb,var(--accent) 14%,transparent)!important;border-color:transparent}
+.row.on .r-tt b{color:var(--accent-text)}
+
+/* Slider, pencarian, toast */
+input[type=range]{background:linear-gradient(90deg,var(--accent),var(--accent) var(--p,0%),var(--line-strong) var(--p,0%))!important}
+input[type=range]::-webkit-slider-thumb{background:var(--accent-text)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)!important}
+.sbox{background:var(--raise);border:1px solid var(--line)}
+.sbox:focus-within{border-color:var(--accent);box-shadow:none}
+.toast{background:var(--surface-solid)!important;border:1px solid var(--line-strong)!important;color:var(--fg);box-shadow:var(--shadow)}
+*{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:9px;border:2px solid transparent;background-clip:content-box}
+
+/* Mobile */
+@media (max-width:760px){
+  .tabbar{background:var(--surface-solid)!important;border:1px solid var(--line)}
+  .tabbar button.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent-text)}
+}
