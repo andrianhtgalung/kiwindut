@@ -82,6 +82,7 @@ Status mode terlihat di bagian bawah sidebar.
 - Folder `data/` dan `music/` harus bisa ditulis oleh PHP.
 - Font diambil dari Google Fonts; tanpa internet, tampilan memakai font sistem.
 - Nama file `Artis - Judul.mp3` otomatis dipecah menjadi artis dan judul.
+- Saat mengunggah, muncul form untuk mengisi **nama lagu**, **nama artis**, dan **foto** (opsional); isian awal diambil dari nama file. Batal = file itu tidak diunggah. Foto disimpan sebagai edit bersama (lihat bagian Edit nama & foto).
 
 ## mofusand (peliharaan)
 - Tanpa sistem koin: semua makanan & minuman gratis, tapi punya efek berbeda (kenyang, hidrasi, senang, energi, bersih, sehat).

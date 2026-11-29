@@ -1730,23 +1730,57 @@ function triggerUpload(){
   if(SERVER&&!USER){toast('Silakan masuk terlebih dahulu untuk mengunggah lagu.');openAuthModal();return}
   $('#file').click();
 }
+/* Form detail lagu saat unggah: nama lagu, nama artis, foto (opsional). Mengembalikan {title,artist,img} atau null jika dibatalkan. */
+function askSongDetails(fileName,title,artist,idx,total){
+  return new Promise(resolve=>{
+    const root=$('#modal-root');let img=null,done=false;
+    root.innerHTML=`<div class="modal-bg"><form class="modal" id="upform"><h2>Detail lagu${total>1?` (${idx}/${total})`:''}</h2>
+      <p class="ed-note" style="word-break:break-all">${esc(fileName)}</p>
+      <div class="ed-photo"><img id="up-prev" src="${cover('upnew:'+fileName,hash(fileName)%360,1)}" alt="Pratinjau foto">
+        <div class="ed-btns"><button type="button" class="ghost-btn" id="up-pick">${ic('image','sm')} Pilih foto…</button><button type="button" class="btn-plain" id="up-reset">Tanpa foto</button></div></div>
+      <label>Nama lagu<input id="up-title" maxlength="120" required value="${esc(title)}"></label>
+      <label>Nama artis<input id="up-artist" maxlength="120" required value="${esc(artist)}"></label>
+      <p class="ed-note">Foto bersifat opsional; tanpa foto, sampul dibuat otomatis. Semuanya bisa diedit lagi nanti.</p>
+      <input type="file" id="up-file" accept="image/*" hidden>
+      <div class="modal-btns"><button type="button" class="btn-plain" data-cancel>Batal</button><button type="submit" class="pill-btn">Unggah</button></div></form></div>`;
+    const f=root.querySelector('#upform'),prev=root.querySelector('#up-prev'),pick=root.querySelector('#up-file');
+    const finish=v=>{if(done)return;done=true;root.innerHTML='';resolve(v)};
+    root.querySelector('#up-pick').onclick=()=>pick.click();
+    root.querySelector('#up-reset').onclick=()=>{img=null;prev.src=cover('upnew:'+fileName,hash(fileName)%360,1)};
+    pick.onchange=async()=>{const im=pick.files[0];if(!im)return;try{img=await compressProfileImage(im,320,0.8);prev.src=img}catch(e){toast(e.message||'Gagal memuat foto')}pick.value=''};
+    root.querySelector('[data-cancel]').onclick=()=>finish(null);
+    root.querySelector('.modal-bg').addEventListener('mousedown',e=>{if(e.target.classList.contains('modal-bg'))finish(null)});
+    f.onsubmit=e=>{e.preventDefault();
+      const t=root.querySelector('#up-title').value.trim(),a=root.querySelector('#up-artist').value.trim();
+      if(!t){root.querySelector('#up-title').focus();return}
+      if(!a){root.querySelector('#up-artist').focus();return}
+      finish({title:t,artist:a,img})};
+    const ti=root.querySelector('#up-title');ti.focus();ti.select();
+  });
+}
 async function importFiles(files){
   const list=[...files].filter(f=>f.type.startsWith('audio/')||/\.(mp3|wav|ogg|m4a|aac|flac|opus|webm)$/i.test(f.name));
   if(!list.length){toast('Pilih file audio, misalnya MP3 atau WAV');return}
   if(SERVER&&!USER){toast('Silakan masuk terlebih dahulu untuk mengunggah lagu.');openAuthModal();return}
-  ensureCtx();toast(`Memuat ${list.length} file…`);let ok=0;
-  for(const f of list){let buf;
+  ensureCtx();toast(`Memuat ${list.length} file…`);let ok=0,idx=0;
+  for(const f of list){let buf;idx++;
     try{buf=await AC.decodeAudioData(await f.arrayBuffer())}catch(e){toast(`Format tidak didukung: ${f.name}`);continue}
     const name=f.name.replace(/\.[^.]+$/,'');
     let title=name,artist=USER?USER.username:'File lokal';const m=name.split(' - ');if(m.length>=2){artist=m[0].trim();title=m.slice(1).join(' - ').trim()}
+    const det=await askSongDetails(f.name,title,artist,idx,list.length);
+    if(!det){toast(`Unggahan ${f.name} dibatalkan`);continue}
+    title=det.title;artist=det.artist;const photo=det.img;
     if(SERVER){
       const fd=new FormData();fd.append('file',f);fd.append('title',title);fd.append('artist',artist);fd.append('duration',buf.duration.toFixed(2));
       if(view.type==='messages'&&CHAT_WITH)fd.append('shareTo',CHAT_WITH);
-      try{const s=await api('upload',{method:'POST',body:fd});const t=addServerSong(s);t.buffer=buf;t.dur=buf.duration;ok++;continue}
+      try{const s=await api('upload',{method:'POST',body:fd});const t=addServerSong(s);t.buffer=buf;t.dur=buf.duration;ok++;
+        if(photo){S.edits.songs[t.id]={i:photo};metaPush('songs',t.id,{i:photo}).then(()=>{metaSig=JSON.stringify(normEdits(S.edits))}).catch(err=>toast('Lagu terunggah, tetapi foto gagal disimpan: '+err.message))}
+        continue}
       catch(e){toast(`Gagal mengunggah ${f.name}: ${e.message}`);await new Promise(r=>setTimeout(r,1800))}
     }
     const id='u'+(LOCAL.length+1)+Date.now().toString(36);
     const t={id,title,artist,album:USER?('Unggahan '+USER.username):'Unggahan',genre:'Lokal',dur:buf.duration,buffer:buf,hue:Math.floor(Math.random()*360),style:1,local:true};
+    if(photo)S.edits.songs[id]={i:photo};
     LOCAL.push(t);BY.set(id,t);rebuildCatalog();ok++}
   if(ok){
     toast(`${ok} lagu ditambahkan ke Unggahan Komunitas`);
