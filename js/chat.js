@@ -156,8 +156,9 @@ function startCallTimer(){
 }
 
 async function sendSignal(toId,payload){
-  if(!USER||!toId)return;
-  await api('call_signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId,signal:payload})});
+  const activeUser=(typeof USER!=='undefined'&&USER)||window.USER||null;
+  if(!activeUser||!toId)return;
+  await api('call_signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toId:String(toId),signal:payload})});
 }
 
 async function ensurePeerConnection(peerId){
@@ -255,18 +256,38 @@ function cleanupCall(notifyPeer=true){
   CK.call={status:'idle',peerId:null,peerName:'',callId:null,muted:false,seconds:0,timer:null,pollTimer:CK.call.pollTimer,pc:null,stream:null,remoteAudio:null,pendingCandidates:[],remoteOffer:null};
   renderCallUi();
 }
-function endCall(){cleanupCall(true);toast('Panggilan diakhiri')}
+function endCall(reason='hangup'){
+  const peerId=CK.call.peerId,callId=CK.call.callId;
+  cleanupCall(false);
+  if(peerId){
+    sendSignal(peerId,{type:reason==='reject'?'reject':'hangup',callId}).catch(()=>{});
+  }
+  toast(reason==='reject'?'Panggilan ditolak':'Panggilan diakhiri');
+}
 
 async function handleIncomingSignal(sig){
-  if(!sig||!sig.type||!USER)return;
+  const activeUser=(typeof USER!=='undefined'&&USER)||window.USER||null;
+  if(!sig||!sig.type||!activeUser)return;
   const fromId=String(sig.fromId||'');
+  if(!fromId||sameId(fromId,String(activeUser.id)))return;
+
   if(sig.type==='offer'){
     if(CK.call.status!=='idle'){
-      sendSignal(fromId,{type:'hangup',callId:sig.callId}).catch(()=>{});
+      if(!sameId(fromId,CK.call.peerId)){
+        sendSignal(fromId,{type:'hangup',callId:sig.callId}).catch(()=>{});
+      }
       return;
     }
-    const peer=USERS.find(u=>sameId(u.id,fromId));
-    CK.call={...CK.call,status:'incoming',peerId:fromId,peerName:sig.fromName||(peer?peer.username:'Pengguna'),callId:sig.callId,remoteOffer:sig.sdp,pendingCandidates:[]};
+    const peer=(typeof USERS!=='undefined'&&Array.isArray(USERS)?USERS:[]).find(u=>sameId(u.id,fromId));
+    CK.call={
+      ...CK.call,
+      status:'incoming',
+      peerId:fromId,
+      peerName:sig.fromName||(peer?peer.username:'Pengguna'),
+      callId:sig.callId,
+      remoteOffer:sig.sdp,
+      pendingCandidates:Array.isArray(CK.call.pendingCandidates)?CK.call.pendingCandidates:[]
+    };
     renderCallUi();
   }else if(sig.type==='answer'){
     if(CK.call.pc&&CK.call.status==='calling'){
@@ -275,8 +296,7 @@ async function handleIncomingSignal(sig){
         try{await CK.call.pc.addIceCandidate(new RTCIceCandidate(cand))}catch(e){}
       }
       CK.call.pendingCandidates=[];
-      CK.call.status='connected';
-      startCallTimer();
+      CK.call.status='connecting';
       renderCallUi();
     }
   }else if(sig.type==='candidate'){
@@ -285,6 +305,11 @@ async function handleIncomingSignal(sig){
       try{await CK.call.pc.addIceCandidate(new RTCIceCandidate(sig.candidate))}catch(e){}
     }else{
       CK.call.pendingCandidates.push(sig.candidate);
+    }
+  }else if(sig.type==='reject'){
+    if(sameId(fromId,CK.call.peerId)){
+      cleanupCall(false);
+      toast('Panggilan ditolak');
     }
   }else if(sig.type==='hangup'){
     if(sameId(fromId,CK.call.peerId)){
@@ -298,7 +323,7 @@ function startCallPolling(){
   if(CK.call.pollTimer)clearInterval(CK.call.pollTimer);
   CK.call.pollTimer=setInterval(async()=>{
     const activeUser=(typeof USER!=='undefined'&&USER)||window.USER||null;
-    if(!activeUser||typeof api!=='function')return;
+    if(!activeUser||!activeUser.id||typeof api!=='function')return;
     try{
       const r=await api('call_poll');
       if(r&&Array.isArray(r.signals)){

@@ -201,25 +201,27 @@
     }
 
     if (action === "call_signal") {
-      if (!cloudUser) return { ok: true };
-      const toId = String(body.toId || "");
+      const sender = cloudUser || (typeof USER !== "undefined" ? USER : null);
+      if (!sender || !sender.id) return { ok: true };
+      const toId = String(body.toId || "").trim();
       const signal = body.signal || null;
       if (!toId || !signal) return { ok: true };
       await sbRequest("call_signals", {
         method: "POST",
         headers: { "Prefer": "return=minimal" },
         body: JSON.stringify({
-          from_id: String(cloudUser.id),
+          from_id: String(sender.id),
           to_id: toId,
-          signal
+          signal: { ...signal, fromId: String(sender.id) }
         })
       });
       return { ok: true };
     }
 
     if (action === "call_poll") {
-      if (!cloudUser) return { ok: true, signals: [] };
-      const me = encodeURIComponent(String(cloudUser.id));
+      const receiver = cloudUser || (typeof USER !== "undefined" ? USER : null);
+      if (!receiver || !receiver.id) return { ok: true, signals: [] };
+      const me = encodeURIComponent(String(receiver.id));
       const rows = await sbRequest(
         `call_signals?select=id,from_id,signal&to_id=eq.${me}&order=id.asc&limit=30`
       );
@@ -237,7 +239,7 @@
         ok: true,
         signals: list.map((r) => ({
           id: r.id,
-          fromId: r.from_id,
+          fromId: String((r.signal && r.signal.fromId) || r.from_id || ""),
           ...(r.signal || {})
         }))
       };

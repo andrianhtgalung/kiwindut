@@ -65,3 +65,29 @@ create policy "kiwify_stk_delete" on public.kiwify_stickers for delete using (tr
 grant delete on public.gelombang_messages to anon, authenticated;
 drop policy if exists "kiwify_msg_delete" on public.gelombang_messages;
 create policy "kiwify_msg_delete" on public.gelombang_messages for delete using (true);
+
+
+-- 5) Signaling panggilan suara WebRTC (offer, answer, candidate, reject, hangup)
+create table if not exists public.call_signals (
+  id         bigserial primary key,
+  from_id    text not null,
+  to_id      text not null,
+  signal     jsonb not null,
+  created_at timestamptz default now()
+);
+
+create index if not exists call_signals_to_id_idx on public.call_signals(to_id, id);
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, delete on public.call_signals to anon, authenticated;
+grant usage, select on sequence public.call_signals_id_seq to anon, authenticated;
+
+alter table public.call_signals enable row level security;
+
+drop policy if exists "call_signals_read"   on public.call_signals;
+drop policy if exists "call_signals_insert" on public.call_signals;
+drop policy if exists "call_signals_delete" on public.call_signals;
+
+create policy "call_signals_read"   on public.call_signals for select using (true);
+create policy "call_signals_insert" on public.call_signals for insert with check (true);
+create policy "call_signals_delete" on public.call_signals for delete using (true);
