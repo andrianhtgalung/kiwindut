@@ -1,0 +1,106 @@
+/* Kiwify — skin "Prism": midnight + violet, rose, cyan, amber, mint (dimuat paling akhir) */
+:root,:root[data-theme="dark"]{
+  --bg:#06060d;--surface:rgba(16,15,32,.66);--surface-solid:#100f20;--raise:rgba(30,28,56,.55);--raise-solid:#1b1936;--hover:rgba(60,54,108,.55);
+  --line:rgba(190,180,255,.1);--line-strong:rgba(190,180,255,.22);
+  --fg:#f4f2ff;--muted:#9a98bd;
+  --c1:#9b8cff;--c2:#ff7ac6;--c3:#4fd6e8;--c4:#ffb86b;--c5:#5eead4;
+  --accent:var(--c1);--accent2:var(--c3);--accent-ink:#0c0a1f;--accent-text:#c9bfff;
+  --grad:linear-gradient(120deg,#9b8cff 0%,#ff7ac6 55%,#ffb86b 100%);
+  --prism:linear-gradient(120deg,var(--c1),var(--c2),var(--c4),var(--c5),var(--c3),var(--c1));
+  --danger:#ff8a9b;--shadow:0 28px 70px rgba(2,0,20,.65);--shadow-soft:0 16px 44px rgba(2,0,20,.4);--scrim:rgba(3,2,14,.76);
+  --glow:0 0 34px color-mix(in srgb,var(--c1) 34%,transparent);
+}
+:root[data-theme="light"]{
+  --bg:#f6f3ff;--surface:rgba(255,255,255,.72);--surface-solid:#fff;--raise:rgba(240,235,255,.8);--raise-solid:#efe9ff;--hover:rgba(225,216,255,.9);
+  --line:rgba(80,60,160,.12);--line-strong:rgba(80,60,160,.24);--fg:#1c1840;
+  --muted:#6c6892;--c1:#7a5af8;--c2:#e5489c;--c3:#0ea5c6;--c4:#f08a1c;--c5:#10b995;
+  --accent:var(--c1);--accent2:var(--c3);--accent-ink:#fff;--accent-text:#5b3fd6;
+  --grad:linear-gradient(120deg,#7a5af8,#e5489c 60%,#f08a1c);--shadow:0 24px 60px rgba(70,50,150,.2);--shadow-soft:0 12px 32px rgba(70,50,150,.13);--scrim:rgba(30,20,70,.4);
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  --bg:#f6f3ff;--surface:rgba(255,255,255,.72);--surface-solid:#fff;--raise:rgba(240,235,255,.8);--raise-solid:#efe9ff;--hover:rgba(225,216,255,.9);
+  --line:rgba(80,60,160,.12);--line-strong:rgba(80,60,160,.24);--fg:#1c1840;--muted:#6c6892;
+  --c1:#7a5af8;--c2:#e5489c;--c3:#0ea5c6;--c4:#f08a1c;--c5:#10b995;--accent:var(--c1);--accent2:var(--c3);--accent-ink:#fff;--accent-text:#5b3fd6;
+  --grad:linear-gradient(120deg,#7a5af8,#e5489c 60%,#f08a1c);--shadow:0 24px 60px rgba(70,50,150,.2);--shadow-soft:0 12px 32px rgba(70,50,150,.13);--scrim:rgba(30,20,70,.4);
+}}
+
+/* Latar mesh beraneka warna yang bergerak pelan */
+body{background:
+  radial-gradient(760px 520px at 8% -8%,color-mix(in srgb,var(--c1) 26%,transparent),transparent 62%),
+  radial-gradient(700px 500px at 100% 4%,color-mix(in srgb,var(--c2) 20%,transparent),transparent 60%),
+  radial-gradient(760px 560px at 92% 108%,color-mix(in srgb,var(--c3) 18%,transparent),transparent 62%),
+  radial-gradient(640px 460px at -6% 100%,color-mix(in srgb,var(--c4) 14%,transparent),transparent 60%),var(--bg)!important;background-attachment:fixed!important}
+::selection{background:color-mix(in srgb,var(--c2) 40%,transparent)}
+.fx-aurora i:nth-child(1){background-color:var(--c1)}
+.fx-aurora i:nth-child(2){background-color:var(--c2);opacity:.16}
+.fx-aurora i:nth-child(3){background-color:var(--c3)}
+
+/* Kaca bening */
+.side,.main,.panel,.player,.menu,.modal{-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
+  box-shadow:var(--shadow-soft),inset 0 1px 0 rgba(255,255,255,.07)}
+.main,.side,.panel{border:1px solid var(--line)}
+
+/* Tepi gradien pelangi (player & banner) */
+.player::after,.fx-feature::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--prism);background-size:300% 100%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  opacity:.5;pointer-events:none;animation:prismShift 14s linear infinite}
+.player::before{background:linear-gradient(90deg,transparent,var(--c2),var(--c1),transparent)!important}
+@keyframes prismShift{to{background-position:300% 0}}
+
+/* Teks gradien */
+.brand,.greet{background-image:var(--prism)!important;background-size:240% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;animation:prismShift 12s linear infinite}
+.greet{-webkit-text-fill-color:transparent}
+.sec-head h2::before{background:linear-gradient(var(--c2),var(--c1),var(--c3));box-shadow:0 0 14px color-mix(in srgb,var(--c2) 50%,transparent)}
+.eyebrow,.lib-head{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+
+/* Navigasi */
+.nav button.on,.lib-item.on{background:linear-gradient(90deg,color-mix(in srgb,var(--c1) 26%,transparent),color-mix(in srgb,var(--c2) 12%,transparent),transparent)!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c1) 36%,transparent)}
+.nav button.on .ic{color:var(--c2)}
+.nav button:hover,.lib-item:hover{background:color-mix(in srgb,var(--c1) 12%,transparent)}
+
+/* Tombol */
+.play-fab,.pp,.pill-btn,.user-pill:not(.logged),.eq-presets button.on,.auth-tabs button.on,.pet-tabs button.on,.chat-avatar,.prof-av-large{
+  background:var(--grad)!important;color:var(--accent-ink)!important;border:0!important}
+.play-fab,.pp,.pill-btn,.user-pill:not(.logged){box-shadow:0 12px 30px -8px color-mix(in srgb,var(--c2) 65%,transparent),0 0 0 1px rgba(255,255,255,.12) inset}
+.pp:hover,.pill-btn:hover{filter:brightness(1.1) saturate(1.1);transform:scale(1.05)}
+.ghost-btn:hover,.icon-btn:hover{border-color:var(--c2);color:var(--c2)}
+.icon-btn.on{color:var(--c2);background:color-mix(in srgb,var(--c2) 16%,transparent)}
+.r-like.liked,.r-like.liked .ic{color:var(--c2)}
+
+/* Kartu: warna aksen berganti-ganti */
+.cards>*:nth-child(5n+1),.quick>*:nth-child(5n+1){--k:var(--c1)}.cards>*:nth-child(5n+2),.quick>*:nth-child(5n+2){--k:var(--c2)}
+.cards>*:nth-child(5n+3),.quick>*:nth-child(5n+3){--k:var(--c3)}.cards>*:nth-child(5n+4),.quick>*:nth-child(5n+4){--k:var(--c4)}
+.cards>*:nth-child(5n),.quick>*:nth-child(5n){--k:var(--c5)}
+.card,.qt,.top-card{background:linear-gradient(160deg,color-mix(in srgb,var(--k,var(--c1)) 14%,var(--raise)),var(--raise))!important;
+  border:1px solid color-mix(in srgb,var(--k,var(--c1)) 22%,var(--line));transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s}
+.card:hover,.qt:hover,.top-card:hover{transform:translateY(-5px);border-color:color-mix(in srgb,var(--k,var(--c1)) 60%,transparent);
+  box-shadow:0 18px 40px -12px color-mix(in srgb,var(--k,var(--c1)) 55%,transparent)}
+.cv img,.card img{box-shadow:0 10px 26px rgba(0,0,0,.35)}
+
+/* Daftar lagu */
+.row:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--c1) 12%,transparent),transparent)}
+.row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--c1) 22%,transparent),color-mix(in srgb,var(--c2) 8%,transparent),transparent)!important;
+  border-color:color-mix(in srgb,var(--c2) 30%,var(--line))}
+.row.on .r-tt b{color:var(--accent-text)}
+.eq i,.fx-bars i{background:linear-gradient(var(--c2),var(--c3))}
+.eq i:nth-child(2){background:linear-gradient(var(--c4),var(--c2))}.eq i:nth-child(3){background:linear-gradient(var(--c1),var(--c3))}
+
+/* Slider */
+input[type=range]{background:linear-gradient(90deg,var(--c1),var(--c2) calc(var(--p,0%)*.6),var(--c4) var(--p,0%),var(--line-strong) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--c2) 55%,transparent),0 2px 8px rgba(0,0,0,.4)}
+
+/* Hero, pencarian, toast, jam */
+.hero{background:linear-gradient(180deg,color-mix(in srgb,var(--c1) 22%,transparent),transparent 78%)}
+.sbox{border:1px solid var(--line-strong);background:var(--raise)}
+.sbox:focus-within{border-color:var(--c2);box-shadow:0 0 0 4px color-mix(in srgb,var(--c2) 20%,transparent)}
+.toast{background:color-mix(in srgb,var(--surface-solid) 86%,transparent);border:1px solid transparent;
+  background-image:linear-gradient(var(--surface-solid),var(--surface-solid)),var(--prism);background-origin:border-box;background-clip:padding-box,border-box;box-shadow:var(--shadow)}
+.clock .t,#clock-t{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.user-pill.logged .user-dot{background:var(--c5);box-shadow:0 0 10px var(--c5)}
+
+/* Scrollbar */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--c1) 55%,transparent) transparent}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:linear-gradient(var(--c1),var(--c2));border-radius:9px;border:2px solid transparent;background-clip:content-box}
+
+@media (prefers-reduced-motion:reduce){.player::after,.fx-feature::after,.brand,.greet{animation:none}}

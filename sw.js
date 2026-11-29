@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kiwify-pwa-v18';
+const CACHE_NAME = 'kiwify-pwa-v19';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const APP_SHELL = [
   './css/theme.css',
   './css/polish.css',
   './css/skin.css',
+  './css/prism.css',
   './js/fx.js',
   './icons/logo.png',
   './icons/pet.png',
